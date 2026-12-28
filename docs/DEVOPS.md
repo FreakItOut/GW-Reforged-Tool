@@ -3679,5 +3679,23 @@ awaits the Commander's separate GO). Details in the final report.
   (`const fs = require('node:fs'); const path = require('node:path');`) and added the regression test
   `tests/unit/postinstall-script.test.ts` (2 tests). Verified by devops: `node scripts/postinstall.cjs`
   exit 0, `npm run typecheck` exit 0, `npm test` **58 files / 1029 tests** (unit 44/853, ui 14/176).
-  Pushed as commit `fix: make postinstall script valid CommonJS + regression test` on `main` (CI run
-  and commit hash are documented in the follow-up docs commit below).
+  Pushed as commit `5fe0b981646ba7d7ad2a3a74c3d60595d88694d2`
+  (`fix: make postinstall script valid CommonJS + regression test`). CI run
+  https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52403341100 then passed
+  `Install dependencies` (postinstall now OK) but failed in `Verify icon assets are reproducible`:
+  `resources/icon.svg` was checked out with CRLF on the Windows runner (`core.autocrlf=true`), so
+  `node scripts/build-icons.mjs --check` reported it as out of date (index stores LF, 1632 bytes).
+  **Resolution:** added `.gitattributes` with `* text=auto eol=lf` in commit
+  `fb1480dc691c3d300e24c5d1b5c326c9cfc0abb6` (`chore: enforce LF line endings via .gitattributes (fixes
+  icon check on Windows CI)`). CI run
+  https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52403708759 on `fb1480d` — **conclusion:
+  success** (all steps: Setup Node 22, Install dependencies, Verify icon assets are reproducible,
+  Typecheck, Unit & integration tests, Build (electron-vite), Verify build output, Upload build output).
+  Only remaining annotation: "Node.js 20 is deprecated" for `actions/checkout@v4`,
+  `actions/setup-node@v4`, `actions/upload-artifact@v4` (informational).
+- **Tag refresh (not a re-upload):** after the CI-green commit, the `v1.0.0` tag was force-updated
+  from `3f96739d8586d614a231127bfd7b62748d8bb8d1` to `fb1480dc691c3d300e24c5d1b5c326c9cfc0abb6`
+  (`git tag -f v1.0.0 HEAD && git push origin v1.0.0 --force`) so the tagged source snapshot contains
+  the postinstall and `.gitattributes` fixes. Release assets are identical (same four files, sizes,
+  SHA-256 and GitHub digests; `latest.json` unchanged, no rebuild/repackage/re-upload). The docs follow-up
+  commit after the tag refresh does not change release assets.
