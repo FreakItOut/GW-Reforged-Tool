@@ -1,0 +1,16 @@
+node_modules/
+out/
+dist/
+!native/dist/
+native/target/
+release/
+release-portable/
+.vite/
+coverage/
+test-results/
+playwright-report/
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+docs/screenshots/local-*/

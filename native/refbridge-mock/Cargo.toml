@@ -1,0 +1,13 @@
+[package]
+name = "refbridge-mock"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+
+[[bin]]
+name = "refbridge-mock"
+path = "src/main.rs"
+
+[dependencies]
+refbridge-core = { path = "../refbridge-core" }
+serde_json = "=1.0.150"

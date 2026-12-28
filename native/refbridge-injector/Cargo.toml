@@ -1,0 +1,9 @@
+[package]
+name = "refbridge-injector"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+
+[[bin]]
+name = "refbridge-injector"
+path = "src/main.rs"

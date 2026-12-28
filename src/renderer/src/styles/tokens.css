@@ -1,0 +1,255 @@
+/* ==========================================================================
+   GW Reforged Tool — Design Tokens ("Obsidian & Aurum")
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-ui: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* Radii */
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+
+  /* Spacing scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 320ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Shell metrics */
+  --sidebar-w: 252px;
+  --sidebar-w-rail: 76px;
+  --topbar-h: 46px;
+  --content-pad-x: 30px;
+  --content-pad-top: 24px;
+  --content-pad-bottom: 36px;
+  --gap: 18px;
+  --card-pad: 20px;
+  --control-h: 36px;
+  --control-h-sm: 30px;
+
+  /* Dark theme (default) — Obsidian */
+  color-scheme: dark;
+  --bg-base: #07090d;
+  --bg-canvas: #0a0d13;
+  --bg-surface: #0f141d;
+  --bg-surface-2: #141b26;
+  --bg-elevated: #1a2231;
+  --bg-input: #0d121b;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --bg-active: rgba(255, 255, 255, 0.075);
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-faint: rgba(255, 255, 255, 0.045);
+  --text: #f2f5fa;
+  --text-2: #a9b3c4;
+  --text-3: #718096;
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.32);
+  --shadow-pop: 0 20px 60px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 4px 14px rgba(0, 0, 0, 0.22);
+  --overlay: rgba(4, 6, 10, 0.66);
+  --inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --card-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.022), rgba(255, 255, 255, 0) 42%);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.13);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.22);
+  --ambient-2: rgba(86, 132, 255, 0.055);
+  --ambient-accent: 0.075;
+  --track: rgba(255, 255, 255, 0.08);
+
+  /* Semantic */
+  --success: #3dd9a2;
+  --warning: #f2b350;
+  --danger: #ff6470;
+  --info: #5aa7ff;
+  --violet: #b78bff;
+
+  /* Profession base colours (vivid, dark theme) */
+  --prof-1: #e8b75a;
+  --prof-2: #7fc47a;
+  --prof-3: #f1e3bd;
+  --prof-4: #58c7a4;
+  --prof-5: #b78bff;
+  --prof-6: #ff7f6e;
+  --prof-7: #e084c9;
+  --prof-8: #38d6c8;
+  --prof-9: #f0c75e;
+  --prof-10: #e89a5c;
+  --prof-1-ink: #e8b75a;
+  --prof-2-ink: #7fc47a;
+  --prof-3-ink: #f1e3bd;
+  --prof-4-ink: #58c7a4;
+  --prof-5-ink: #b78bff;
+  --prof-6-ink: #ff7f6e;
+  --prof-7-ink: #e084c9;
+  --prof-8-ink: #38d6c8;
+  --prof-9-ink: #f0c75e;
+  --prof-10-ink: #e89a5c;
+}
+
+/* ---------- Accent: gold (Dervish) — default ---------- */
+:root,
+:root[data-accent='gold'] {
+  --accent: #e4b45e;
+  --accent-hover: #efc474;
+  --accent-ink: #1d1506;
+  --accent-2: #f5d698;
+}
+
+/* ---------- Accent: violet (Mesmer) ---------- */
+:root[data-accent='violet'] {
+  --accent: #ab8cff;
+  --accent-hover: #bda3ff;
+  --accent-ink: #130d24;
+  --accent-2: #d3c2ff;
+}
+
+/* ---------- Accent: crimson (Assassin) ---------- */
+:root[data-accent='crimson'] {
+  --accent: #ff6b81;
+  --accent-hover: #ff8396;
+  --accent-ink: #26090f;
+  --accent-2: #ffa8b4;
+}
+
+/* ---------- Accent: jade (Ritualist) ---------- */
+:root[data-accent='jade'] {
+  --accent: #4fd6b3;
+  --accent-hover: #69e0c1;
+  --accent-ink: #05201a;
+  --accent-2: #9bf0da;
+}
+
+/* ---------- Accent: azure (Elementalist) ---------- */
+:root[data-accent='azure'] {
+  --accent: #5aa7ff;
+  --accent-hover: #76b6ff;
+  --accent-ink: #061527;
+  --accent-2: #a3ceff;
+}
+
+:root {
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-soft-2: color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 42%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 34%, transparent);
+  --accent-shadow: 0 8px 22px -8px color-mix(in srgb, var(--accent) 55%, transparent);
+  --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning) 14%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 14%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 14%, transparent);
+  --violet-soft: color-mix(in srgb, var(--violet) 14%, transparent);
+  --neutral-soft: rgba(255, 255, 255, 0.07);
+  --focus-ring: 0 0 0 3px var(--accent-glow);
+}
+
+/* ==========================================================================
+   Light theme — Ivory
+   ========================================================================== */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-base: #efede7;
+  --bg-canvas: #f5f3ee;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f3f0ea;
+  --bg-elevated: #ffffff;
+  --bg-input: #fbfaf7;
+  --bg-hover: rgba(18, 22, 30, 0.045);
+  --bg-active: rgba(18, 22, 30, 0.075);
+  --border: rgba(18, 22, 30, 0.09);
+  --border-strong: rgba(18, 22, 30, 0.16);
+  --border-faint: rgba(18, 22, 30, 0.055);
+  --text: #131720;
+  --text-2: #4c5668;
+  --text-3: #7b8494;
+  --shadow-card: 0 8px 24px rgba(25, 30, 40, 0.07);
+  --shadow-pop: 0 20px 50px rgba(25, 30, 40, 0.16);
+  --shadow-soft: 0 3px 10px rgba(25, 30, 40, 0.06);
+  --overlay: rgba(20, 22, 28, 0.38);
+  --inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --card-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 46%);
+  --scrollbar-thumb: rgba(18, 22, 30, 0.16);
+  --scrollbar-thumb-hover: rgba(18, 22, 30, 0.28);
+  --ambient-2: rgba(86, 132, 255, 0.05);
+  --ambient-accent: 0.055;
+  --track: rgba(18, 22, 30, 0.08);
+
+  --success: #0f8a6a;
+  --warning: #9a6a10;
+  --danger: #c8323f;
+  --info: #1f6fd0;
+  --violet: #6940c9;
+
+  --prof-1-ink: #8a5a0a;
+  --prof-2-ink: #2f7a3a;
+  --prof-3-ink: #7a6320;
+  --prof-4-ink: #0e7a66;
+  --prof-5-ink: #6940c9;
+  --prof-6-ink: #c2432c;
+  --prof-7-ink: #a83d86;
+  --prof-8-ink: #0b7d74;
+  --prof-9-ink: #8a6412;
+  --prof-10-ink: #a2551c;
+
+  --neutral-soft: rgba(18, 22, 30, 0.06);
+}
+
+/* Light accent variants */
+:root[data-theme='light'],
+:root[data-theme='light'][data-accent='gold'] {
+  --accent: #96691a;
+  --accent-hover: #7f5812;
+  --accent-ink: #fffaf0;
+  --accent-2: #b98a36;
+}
+:root[data-theme='light'][data-accent='violet'] {
+  --accent: #6845cf;
+  --accent-hover: #5837b8;
+  --accent-ink: #f8f5ff;
+  --accent-2: #8a6ae0;
+}
+:root[data-theme='light'][data-accent='crimson'] {
+  --accent: #cc3b55;
+  --accent-hover: #b32f47;
+  --accent-ink: #fff6f7;
+  --accent-2: #dc6278;
+}
+:root[data-theme='light'][data-accent='jade'] {
+  --accent: #0d856d;
+  --accent-hover: #0a705c;
+  --accent-ink: #f2fffb;
+  --accent-2: #2aa38a;
+}
+:root[data-theme='light'][data-accent='azure'] {
+  --accent: #1f6fd0;
+  --accent-hover: #185cb0;
+  --accent-ink: #f5f9ff;
+  --accent-2: #478bd9;
+}
+
+/* ==========================================================================
+   Density
+   ========================================================================== */
+:root[data-density='compact'] {
+  --content-pad-x: 24px;
+  --content-pad-top: 18px;
+  --content-pad-bottom: 28px;
+  --gap: 14px;
+  --card-pad: 16px;
+  --control-h: 32px;
+  --control-h-sm: 28px;
+}

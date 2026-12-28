@@ -1,0 +1,1166 @@
+{
+  "generatedAt": "2026-12-28T22:04:09.198Z",
+  "electron": "45.8.2",
+  "node": "24.20.0",
+  "totals": {
+    "pass": 110,
+    "fail": 0,
+    "skip": 0
+  },
+  "startMenuCleanup": {
+    "skipped": false,
+    "lnkPath": "C:\\Users\\FreakItOut\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Electron.lnk",
+    "existed": true,
+    "removed": true,
+    "target": "C:\\Users\\FreakItOut\\Documents\\GW Reforged Tool\\node_modules\\electron\\dist\\electron.exe",
+    "reason": "removed dev-only Electron.lnk"
+  },
+  "startMenuGuard": {
+    "skipped": false,
+    "dir": "C:\\Users\\FreakItOut\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs",
+    "lnkCount": 59,
+    "violations": []
+  },
+  "flows": [
+    {
+      "id": "01",
+      "name": "01-boot-shell",
+      "pass": 8,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 9145,
+      "results": [
+        {
+          "step": "window visible with brand + title",
+          "status": "pass",
+          "detail": "visible=true 1440x920 brand=\"REFORGED Guild Wars Companion\""
+        },
+        {
+          "step": "onboarding shown on fresh profile and dismissal persists",
+          "status": "pass",
+          "detail": "onboardingDone=true"
+        },
+        {
+          "step": "every nav item opens its view without error boundary / blank content",
+          "status": "pass",
+          "detail": "dashboard(1581c) game(2347c) mods(3038c) trade(1313c) events(3921c) builds(463c) live(1129c) wiki(702c) settings(816c)"
+        },
+        {
+          "step": "sidebar collapse persists (config + reload)",
+          "status": "pass",
+          "detail": "collapsed → reload → still collapsed → expanded"
+        },
+        {
+          "step": "command palette (Ctrl+K → search → Enter navigates)",
+          "status": "pass",
+          "detail": "firstResult=\"Einstellungen Darstellung, Benachrichtig…\" navigated to Einstellungen, Esc closed, second search → Kompass"
+        },
+        {
+          "step": "notification bell opens popover",
+          "status": "pass",
+          "detail": "popover title \"Benachrichtigungen 1 ungelesen\""
+        },
+        {
+          "step": "quick launch button present (not clicked)",
+          "status": "pass",
+          "detail": "button \"Spielen\" present, enabled, left untouched"
+        },
+        {
+          "step": "no console errors / unhandled page errors during shell flow",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "name": "02-theme-i18n",
+      "pass": 7,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 11100,
+      "results": [
+        {
+          "step": "defaults: dark / gold / de",
+          "status": "pass",
+          "detail": "{\"theme\":\"dark\",\"accent\":\"gold\",\"density\":\"comfortable\",\"lang\":\"de\",\"accentVar\":\"#e4b45e\",\"bgVar\":\"#0a0d13\",\"navText\":\"Übersicht\",\"topbar\":\"Übersicht\"}"
+        },
+        {
+          "step": "sidebar language dropdown: visible without Settings, de default, selects EN immediately + persists, survives collapse, switches back to DE",
+          "status": "pass",
+          "detail": "sidebar dropdown [de=Deutsch, en=English] default de; select en → Overview/Trade/Settings + label Language, config persisted en; collapsed count=1 visible=true; back to de → Übersicht/Sprache persisted"
+        },
+        {
+          "step": "Settings → Hell/Dunkel toggles data-theme (screenshots both)",
+          "status": "pass",
+          "detail": "bg light=#f5f3ee dark=#0a0d13; shots extra-theme-light-dashboard.png, extra-theme-dark-dashboard.png"
+        },
+        {
+          "step": "accent switch changes accent CSS variable + data-accent",
+          "status": "pass",
+          "detail": "--accent #e4b45e → #ab8cff; shot extra-accent-violet-dashboard.png"
+        },
+        {
+          "step": "language switches DE↔EN instantly",
+          "status": "pass",
+          "detail": "DE \"Einstellungen\" ↔ EN \"Settings\" (nav + heading translated instantly)"
+        },
+        {
+          "step": "persisted across app restart (same userData, no onboarding)",
+          "status": "pass",
+          "detail": "theme=light accent=violet lang=en onboarding=skipped"
+        },
+        {
+          "step": "no console errors / page errors",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "name": "03-builds",
+      "pass": 9,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 14798,
+      "results": [
+        {
+          "step": "empty library + empty editor import field present",
+          "status": "pass",
+          "detail": "library empty (\"0 gespeicherte Builds\"), import field visible in empty editor"
+        },
+        {
+          "step": "reference template OwFj0xfzITOMMMHMie4O0kxZ6PA imports into a new build",
+          "status": "pass",
+          "detail": "decoded → 8 skills, 200 attribute points, professions 7/1, saved code identical"
+        },
+        {
+          "step": "create new build: name, professions, attribute steppers update budget",
+          "status": "pass",
+          "detail": "Elementalist/Mesmer, Fire Magic 4 + Domination Magic 2 → budget 13 / 200 (steppers live)"
+        },
+        {
+          "step": "skill picker: pick 4 skills via search, list shows them",
+          "status": "pass",
+          "detail": "picked: Fireball, Fire Attunement, Empathy, Chaos Storm"
+        },
+        {
+          "step": "save build → card appears in library, builds.json persisted",
+          "status": "pass",
+          "detail": "saved \"QA Prüfbuild\" id=1b0088e7… code=OgVCIiSgu4qRTAAAAAA usedPoints=13"
+        },
+        {
+          "step": "copy template code → clipboard matches valid template format",
+          "status": "pass",
+          "detail": "code OgVCIiSgu4qRTAAAAAA (19 chars) copied; clipboard read back identical; copied-state=true"
+        },
+        {
+          "step": "delete build with confirm → library + builds.json updated",
+          "status": "pass",
+          "detail": "after confirm: 1 build left (QA Referenz-Build)"
+        },
+        {
+          "step": "restart → build persists; delete remaining → restart → gone",
+          "status": "pass",
+          "detail": "persisted after restart, deleted, gone after second restart"
+        },
+        {
+          "step": "no console errors / page errors",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "name": "04-trade-alerts",
+      "pass": 7,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 12097,
+      "results": [
+        {
+          "step": "three sub-tabs render: Live-Feed / Alerts / Händlerkurse",
+          "status": "pass",
+          "detail": "tabs: Live-Feed | Alerts 0 | Händlerkurse"
+        },
+        {
+          "step": "live feed / quotes status pills render (network-tolerant)",
+          "status": "pass",
+          "detail": "pills=[Kamadan Verbunden / Ascalon Verbunden]; feed: kamadan=connected, ascalon=connected, messages=200, rows=12, quotes=live/230 (connected) | quotes: source=live entries=230 rows=230"
+        },
+        {
+          "step": "alert editor: invalid regex rejected in UI, valid regex accepted",
+          "status": "pass",
+          "detail": "invalid \"(\" → \"Ungültiger regulärer Ausdruck für die gewählten Optionen.\" + create disabled; valid → rule \"QA Regex Alert\" (/ecto|chaos/i)"
+        },
+        {
+          "step": "create contains alert → appears + persisted to config.json",
+          "status": "pass",
+          "detail": "2 rules listed (QA Ecto Alert, QA Regex Alert), tab count badge = 2"
+        },
+        {
+          "step": "alerts + rules survive app restart",
+          "status": "pass",
+          "detail": "after restart: QA Ecto Alert, QA Regex Alert"
+        },
+        {
+          "step": "delete alerts with confirm → removed from UI + config.json",
+          "status": "pass",
+          "detail": "both rules deleted with confirmation, empty state restored"
+        },
+        {
+          "step": "no console errors / page errors during feed + reconnect wait",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 externalNetworkNoise=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "feed: kamadan=connected, ascalon=connected, messages=200, rows=12, quotes=live/230 (connected)"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "quotes: source=live entries=230 rows=230"
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "name": "05-mods-readonly",
+      "pass": 7,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 3696,
+      "results": [
+        {
+          "step": "mods:getState reports 5 tools, clean profile (nothing installed/staged)",
+          "status": "pass",
+          "detail": "gameDir=E:\\GUILD WARS conflicts=[] tools=gwtoolbox:not-installed/off gmod:not-installed/off dxvk:not-installed/off reshade:not-installed/off dsoal:not-installed/off"
+        },
+        {
+          "step": "5 tool cards render with expected names, states, targets, sources",
+          "status": "pass",
+          "detail": "cards: GWToolbox++, gMod, DXVK, ReShade, DSOAL — all \"Nicht installiert\""
+        },
+        {
+          "step": "conflict / status area + \"Loadout anwenden\" state",
+          "status": "pass",
+          "detail": "chip \"Kein Loadout angewendet\", apply disabled with hint \"Aktiviere zuerst mindestens ein Tool oder einen Texturmod.\", conflicts=0, safety callout present"
+        },
+        {
+          "step": "TPF library + backups sections show empty states",
+          "status": "pass",
+          "detail": "TPF \"Noch keine Textur-Mods\" + Sicherung \"Noch keine Snapshots\" (0 Snapshots)"
+        },
+        {
+          "step": "dashboard ModLoadoutCard shows the neutral \"never applied\" state",
+          "status": "pass",
+          "detail": "is-neutral: \"Kein Loadout angewendet\" / \"Noch nie angewendet\", no apply CTA, rows: d3d9.dll → Kein Proxy – · dsound.dll → Kein Proxy – · Textur-Mods → 0 von 0 aktiv 0/5 Tools vorgemerkt"
+        },
+        {
+          "step": "view has no horizontal overflow / offscreen elements",
+          "status": "pass",
+          "detail": "overflowX=0 offscreen=0 headings=10"
+        },
+        {
+          "step": "no console errors / page errors (read-only session, no action triggered)",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "name": "06-kompass-hud",
+      "pass": 10,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 10704,
+      "results": [
+        {
+          "step": "fresh profile: bridge service neutral (unavailable, no error), dashboard live card offline copy",
+          "status": "pass",
+          "detail": "bridge.state=unavailable error=none caps=0; config api.mode=bridge hudOpen=false; sidebar \"Eigene API / Offline\" tone-neutral; dashboard \".bridge-card #bridge-card-title\"=Eigene API offline card"
+        },
+        {
+          "step": "disconnected state renders bridge-only ReforgedBridge setup (no fallback provider/URL field)",
+          "status": "pass",
+          "detail": "title \"ReforgedBridge nicht verbunden\", badge \"Live-API offline\" / setup \"Nicht erkannt\", 4 bridge steps, actions=[Bridge jetzt injizieren | Erneut suchen | GWCA-Dokumentation], manual inject note, no fallback card/URL input"
+        },
+        {
+          "step": "triggering rescan does not crash (busy → unavailable again, still neutral)",
+          "status": "pass",
+          "detail": "rescan finished → state=unavailable error=none"
+        },
+        {
+          "step": "Settings → Eigene API is bridge-only: 8 sections (incl. System), modes ReforgedBridge/Aus, Focus-HUD toggle in own-API card persists window.hudOpen via config:update",
+          "status": "pass",
+          "detail": "sections: Darstellung · Benachrichtigungen · Autostart · Eigene API · System · Updates · Daten & Sicherung · Über; modes [ReforgedBridge | Aus] active ReforgedBridge; HUD toggle in first card → window.hudOpen true→false persisted via config:update (no extra window); poll options=4"
+        },
+        {
+          "step": "GW_REFORGED_NO_HUD=1: HUD toggle reports open=false, no second window, warning toast",
+          "status": "pass",
+          "detail": "hud:setOpen → {open:false}, windows=1, config.window.hudOpen=false, warning toast shown"
+        },
+        {
+          "step": "no console errors / page errors (Kompass part)",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "ENV NOTE: Electron isAlwaysOnTop() reports false even for a fresh alwaysOnTop probe window in this Windows desktop session (reproduced with a minimal Electron script: WS_EX_TOPMOST not applied) — HUD alwaysOnTop assertion waived for this run; HUD is still created with alwaysOnTop:true + setAlwaysOnTop(true,\"floating\") and passed in normal sessions."
+        },
+        {
+          "step": "open HUD via UI toggle → second BrowserWindow with #hud route exists, no error",
+          "status": "pass",
+          "detail": "HUD window: url=…#hud, body.hud-mode, alwaysOnTop=false (env probe=false, OS topmost unavailable in this session), resizable=false, bounds=420x200, text=\"ReforgedBridge offline Starte Guild Wars über das Tool oder injiziere \""
+        },
+        {
+          "step": "close HUD via its close button → window count back to 1, config.window.hudOpen=false",
+          "status": "pass",
+          "detail": "windows=1, window.hudOpen=false, main HUD toggle aria-pressed=false"
+        },
+        {
+          "step": "reopen HUD via main toggle, close via hud:setOpen RPC → clean state",
+          "status": "pass",
+          "detail": "reopened via header toggle; hud:setOpen RPC close → 1 window, window.hudOpen=false, toggle unpressed"
+        },
+        {
+          "step": "no console errors / page errors (main + HUD)",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "name": "07-settings",
+      "pass": 8,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 10160,
+      "results": [
+        {
+          "step": "settings nav lists all 8 v1.0.0 sections (incl. System after Eigene API) and each renders content",
+          "status": "pass",
+          "detail": "sections: Darstellung · Benachrichtigungen · Autostart · Eigene API · System · Updates · Daten & Sicherung · Über — all rendered non-empty; Eigene API modes [ReforgedBridge | Aus] + Fokus-HUD toggle"
+        },
+        {
+          "step": "Daten & Sicherung: diagnostics list renders all 9 v1.0.0 checks (matches app:diagnostics, no legacy check)",
+          "status": "pass",
+          "detail": "9 checks rendered: game-install:ok game-executable:ok encryption:ok trade-kamadan:ok trade-ascalon:ok refbridge:problem mods-state:ok config-writable:ok autostart:hint"
+        },
+        {
+          "step": "System section: app:systemCheck renders 9 groups (app,system,gpu,storage,game,mods,bridge,gwtoolbox,trade) with checks; auto-minimize toggle persists; Diagnose-Paket button present/enabled (not clicked)",
+          "status": "pass",
+          "detail": "9 groups [app, system, gpu, storage, game, mods, bridge, gwtoolbox, trade] / 17 rendered rows match app:systemCheck (labels, values, statuses); App version 1.0.0; bridge=unavailable · mode bridge; rerun ok; auto-minimize toggle persisted true→false; Diagnose-Paket button present+enabled (not clicked)"
+        },
+        {
+          "step": "log viewer shows lines from app.log",
+          "status": "pass",
+          "detail": "7 log lines rendered (matches app:logs), backup buttons + 3 folder rows present (not clicked), no-secrets note visible"
+        },
+        {
+          "step": "test notification button works (toast + notification center + bell popover)",
+          "status": "pass",
+          "detail": "toast shown, center has \"Testbenachrichtigung\" (2 item in popover), mark-all-read verified"
+        },
+        {
+          "step": "autostart toggle reads a real boolean (not toggled)",
+          "status": "pass",
+          "detail": "OS autostart read as false (toggle aria-checked=\"false\"), left untouched"
+        },
+        {
+          "step": "Über section: version 1.0.0, runtime versions, credits (no removed provider), disclaimer, license",
+          "status": "pass",
+          "detail": "version v1.0.0, 3 credits (no removed provider), disclaimer + MIT license rendered"
+        },
+        {
+          "step": "no console errors / page errors",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "name": "08-persistence",
+      "pass": 5,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 13610,
+      "results": [
+        {
+          "step": "seed via UI: alert + build + theme (light/jade) + language EN + collapsed sidebar",
+          "status": "pass",
+          "detail": "config.json seeded: theme=light/jade, locale=en, sidebarCollapsed=true, alerts=1, builds=1, lastView=settings"
+        },
+        {
+          "step": "restart same userData → no onboarding; config/alerts/builds/theme survive",
+          "status": "pass",
+          "detail": "after restart: theme=light/jade (#0d856d), lang=en, collapsed=true, alert=\"QA Jade Alert\", build=\"QA Persist Build\" code=OQAAQqjAAAAAAAAAAAAAAA; second restart clean"
+        },
+        {
+          "step": "no console errors / page errors (profile A)",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        },
+        {
+          "step": "fresh userData → onboarding shown again, defaults, empty data",
+          "status": "pass",
+          "detail": "onboarding re-shown on fresh profile (WILLKOMMEN Dein Companion für Guild Wars Reforge…), defaults dark/gold/de, no alerts/builds, dismissal persisted"
+        },
+        {
+          "step": "no console errors / page errors (profile B)",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0"
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "name": "09-screenshots",
+      "pass": 8,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 82047,
+      "results": [
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 00-onboarding-dark-1440x900.png — first-run onboarding modal"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "window bounds 1440x900, renderer viewport 1440x900"
+        },
+        {
+          "step": "seed: import reference build (saved), create trade alert",
+          "status": "pass",
+          "detail": "saved build \"QA Referenz-Build\" + alert \"Ecto-Ankauf\""
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 01-dashboard-dark-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB minipet Oni unded 70e (1x) | minipet Vizu unded 78e (1x)\",\"sw\":365,\"cw\":353}]"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 01b-dashboard-mod-loadout-dark-1440x900.png — dashboard ModLoadoutCard scrolled into view (neutral \"Kein Loadout angewendet\")"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 19-command-palette-dark-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB minipet Oni unded 70e (1x) | minipet Vizu unded 78e (1x)\",\"sw\":365,\"cw\":353}]"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 04-game-dark-1440x900.png — headings=6 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 05-mods-dark-1440x900.png — headings=10 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 06-trade-feed-dark-1440x900.png — headings=1 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 07-trade-alerts-dark-1440x900.png — headings=4 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 08-trade-quotes-dark-1440x900.png — headings=2 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"sr-only\",\"text\":\"Preisalarm\",\"sw\":77,\"cw\":1}]"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 09-events-dark-1440x900.png — headings=14 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 10-builds-editor-dark-1440x900.png — headings=4 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"truncate\",\"text\":\"Way of the Assassin\",\"sw\":127,\"cw\":108}]"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 11-builds-editor-bottom-dark-1440x900.png — editor scrolled to notes/tags/template code"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 12-builds-skill-picker-dark-1440x900.png — skill picker modal"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 13-kompass-disconnected-dark-1440x900.png — headings=2 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 14-wiki-dark-1440x900.png — headings=3 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 16-settings-dark-1440x900.png — headings=3 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 17-settings-data-dark-1440x900.png — headings=5 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 17b-settings-diagnostics-dark-1440x900.png — diagnostics (9 checks) + log viewer"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 17c-settings-system-dark-1440x900.png — headings=4 overflowX=0 offscreen=0 clipped=2 CLIPPED:[{\"cls\":\"system-check-value mono\",\"text\":\"Electron 45.8.2 · Chrome 156.0.8078.159 · Node 24.24.0\",\"sw\":382,\"cw\":346},{\"cls\":\"system-check-value mono\",\"text\":\"NVIDIA GeForce RTX 3090 · Microsoft Basic Render Driver\",\"sw\":389,\"cw\":346}]"
+        },
+        {
+          "step": "capture dashboard/game/mods/trade/events/builds/kompass/wiki/settings (dark, gold, 1440×900)",
+          "status": "pass",
+          "detail": "14 screenshots captured"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 02-dashboard-light-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB GOTT 2.2e/ea, Rocks: Red 3e, Blue 2e & Green 1e ~ WTS Mysterious S\",\"sw\":690,\"cw\":332}]"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 03-dashboard-light-violet-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB GOTT 2.2e/ea, Rocks: Red 3e, Blue 2e & Green 1e ~ WTS Mysterious S\",\"sw\":690,\"cw\":332}]"
+        },
+        {
+          "step": "capture light theme + violet accent (1440×900)",
+          "status": "pass",
+          "detail": "light dashboard, light settings, light+violet dashboard captured"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 15-wiki-search-dark-1440x900.png — state: results=8"
+        },
+        {
+          "step": "wiki search \"Wintersday\" (network tolerant screenshot)",
+          "status": "pass",
+          "detail": "wiki search state: results=8"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release DE set (9): 01-dashboard-dark-1440x900.png=470935, 02-mods-dark-1440x900.png=256457, 03-trade-feed-dark-1440x900.png=191162, 04-trade-alerts-dark-1440x900.png=218177, 05-builds-editor-dark-1440x900.png=250992, 06-events-dark-1440x900.png=383613, 07-wiki-dark-1440x900.png=210479, 08-settings-dark-1440x900.png=217415, 09-dashboard-light-1440x900.png=486105"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/01-dashboard-dark-1440x900.png — 467601 bytes, overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/02-mods-dark-1440x900.png — 255152 bytes, overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/03-trade-feed-dark-1440x900.png — 181176 bytes, overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/04-trade-alerts-dark-1440x900.png — 219079 bytes, overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/05-builds-editor-dark-1440x900.png — 247171 bytes, overflowX=0 offscreen=0 clipped=1"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/06-events-dark-1440x900.png — 378040 bytes, overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/07-wiki-dark-1440x900.png — 206132 bytes, overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/08-settings-dark-1440x900.png — 209455 bytes, overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/09-dashboard-light-1440x900.png — 481917 bytes, overflowX=0 offscreen=0 clipped=1"
+        },
+        {
+          "step": "curated release shots v1.0.0: DE set (9 copied from verified dark/light captures) + EN set (9 live captures after sidebar dropdown → English)",
+          "status": "pass",
+          "detail": "DE 9 files (01-dashboard-dark-1440x900.png, 02-mods-dark-1440x900.png, 03-trade-feed-dark-1440x900.png, 04-trade-alerts-dark-1440x900.png, 05-builds-editor-dark-1440x900.png, 06-events-dark-1440x900.png, 07-wiki-dark-1440x900.png, 08-settings-dark-1440x900.png, 09-dashboard-light-1440x900.png); EN 9 live files (01-dashboard-dark-1440x900.png=467601, 02-mods-dark-1440x900.png=255152, 03-trade-feed-dark-1440x900.png=181176, 04-trade-alerts-dark-1440x900.png=219079, 05-builds-editor-dark-1440x900.png=247171, 06-events-dark-1440x900.png=378040, 07-wiki-dark-1440x900.png=206132, 08-settings-dark-1440x900.png=209455, 09-dashboard-light-1440x900.png=481917); theme dark/gold + locale de restored"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 20-dashboard-dark-1280x800.png — headings=7 overflowX=0 offscreen=2 clipped=2 OFFSCREEN:[{\"tag\":\"div\",\"cls\":\"event-art\",\"text\":\"\",\"left\":1077,\"right\":1297},{\"tag\":\"svg\",\"cls\":\"\",\"text\":\"\",\"left\":1077,\"right\":1297}] CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS 10.000 Party, 10.000 Alcohol, 10.000 Sweet\",\"sw\":287,\"cw\":230},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB WD Grab Bags  //  WTS 100 Gold Zcoins, 1000 Silver Zcoins, 300+ El\",\"sw\":541,\"cw\":261}]"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 21-mods-dark-1280x800.png — headings=10 overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "1280×800 sweep → dashboard:offscreen=2:[{\"tag\":\"div\",\"cls\":\"event-art\",\"text\":\"\",\"left\":1074,\"right\":1300},{\"tag\":\"svg\",\"cls\":\"\",\"text\":\"\",\"left\":1074,\"right\":1300}] clipped=2:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS 10.000 Party, 10.000 Alcohol, 10.000 Sweet\",\"sw\":287,\"cw\":230},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB WD Grab Bags  //  WTS 100 Gold Zcoins, 1000 Silver Zcoins, 300+ El\",\"sw\":541,\"cw\":261}] | game:clean | mods:clean | trade:clean | events:clean | builds:clean | live:clean | wiki:clean | settings:clean | settings/Benachrichtigungen:clean | settings/Autostart:clean | settings/Eigene API:clean | settings/System:clean | settings/Updates:clean | settings/Daten & Sicherung:clean | settings/Über:clean"
+        },
+        {
+          "step": "1280×800: dashboard screenshot + layout sweep over all 9 views",
+          "status": "pass",
+          "detail": "16 checks; issues flagged: 1"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "1440×900 sweep → dashboard:clipped=1:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTT -- My Stygian Gemstones ---  (1:1 for other stones or ecto) -- I h\",\"sw\":481,\"cw\":414}] | game:clean | mods:clean | trade:clean | events:clean | builds:clipped=1:[{\"cls\":\"truncate\",\"text\":\"Way of the Assassin\",\"sw\":127,\"cw\":108}] | live:clean | wiki:clean | settings:clean"
+        },
+        {
+          "step": "1440×900 view sweep (overflow/clipping data for report)",
+          "status": "pass",
+          "detail": "9 checks; issues flagged: 2"
+        },
+        {
+          "step": "no console errors / page errors",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "name": "10-bridge-api",
+      "pass": 21,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 105674,
+      "results": [
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "mock started: pid=36012 port=5291 (preferred 5291) bridgeVersion=1.0.0 gwcaVersion=4.13.1 protocol=1"
+        },
+        {
+          "step": "start refbridge-mock.exe: discovery file, health 200 with token, 401 without token, auth header",
+          "status": "pass",
+          "detail": "pid=36012 port=5291 discovery=bridge-36012.json shape ok; health 200 ok:true protocol:1 bridgeVersion=1.0.0 gwcaVersion=4.13.1 caps=13; no/wrong token → 401 unauthorized; unknown path → 404 not_found"
+        },
+        {
+          "step": "launch Electron with GW_REFORGED_BRIDGE_DIR (+fresh userData, DISABLE_EXTERNAL, NO_HUD) → auto-discovery connects",
+          "status": "pass",
+          "detail": "connected base=http://127.0.0.1:5291 pid=36012 caps=13; snapshot data complete (events=2, chat=1); token absent from snapshot; diagnostics refbridge=ok"
+        },
+        {
+          "step": "Kompass: provider strip + capability chips + Stufe-1 cards (character, vitals, map, title, party, quests, inventory, account, health)",
+          "status": "pass",
+          "detail": "badge \"Eigene API · ReforgedBridge\"; strip chips + 13 capability chips (incl. Chat); Char \"Mock Hero\" (Lv. 20, Prophecies, 2 alts); Vitals /600 & /42; Map Kryta #140; Titel #7 2/5; Party 3 (Held 0 \"Unbekannt\"); Quests 2; Inventar 2 Taschen/3 Items + named [Mock Sword×1, Mock Dye×3, Mock Tonic×2]; Konto 7 Werte; Health 5 Zeilen (6/6, 7/7, lokalisierte Wrap-Caps)"
+        },
+        {
+          "step": "Kompass Stufe-2 cards: In der Nähe (8 entities, target highlight, filters/search), Skillleiste (8 slots + cooldowns), Ereignis-Feed, Chat (read-only), Gilde & Freunde, Metriken",
+          "status": "pass",
+          "detail": "Nearby 8 rows (Ziel=Charr Hunter, chips Alle 8/Spieler 1/Verbündete 1/Gegner 3/NPCs 1/Items 1, filter Gegner→3, search Hunter→1, no-match→reset); Skillleiste 8/8 Slots, 8 cooling; Events 4 rows; Chat 3 rows read-only; Social 5 rows (3 online) Guild Reforged Demo [RFD]; Metriken 24 ms / 60,3 Hz / 00:00:04"
+        },
+        {
+          "step": "live updates from mock over WebSocket/REST: events + chat increase, HP/tick changes, target highlight alternates (within a few seconds)",
+          "status": "pass",
+          "detail": "events 5→6 (+1), chat 3→4 (+1), newest chat \"Hero Ally: Ready when you are.\"; HP 467→396, ping 23.899999618530273→29.200000762939453; target highlight Charr Hunter → Charr Axe Fiend"
+        },
+        {
+          "step": "sidebar status row \"Eigene API / Online\" + Dashboard live card shows Eigene API with data",
+          "status": "pass",
+          "detail": "sidebar \"Eigene API / Online\" tone-success; dashboard \"#bridge-card-title\"=Eigene API, Mock Hero · Kryta #140, extras \"39 ms 8 Entities 59,6 Hz\", vitals 482/600 | 30/42 (whole numbers, overflowX=0)"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot de/10-kompass-bridge-dark-1440x900.png — 276694 bytes, overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "release shot en/10-kompass-bridge-dark-1440x900.png — 260867 bytes, overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "release v1.0.0 shot: Kompass bridge connected DE + EN into docs/screenshots/v1.0.0/{de,en}/10-kompass-bridge-dark-1440x900.png (sidebar language dropdown)",
+          "status": "pass",
+          "detail": "DE 276694 B + EN 260867 B saved to docs/screenshots/v1.0.0/{de,en}/10-kompass-bridge-dark-1440x900.png; locale restored de"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "window/resize 1440×900 → renderer viewport 1440×900"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 01-kompass-bridge-dark-1440x900-top.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot kompass-v10-char-switch-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot kompass-v10-inventory-named-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot kompass-v10-char-switch-confirm-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 02-kompass-bridge-dark-1440x900-mid-skillbar-metrics.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 03-kompass-bridge-dark-1440x900-mid-entities.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 04-kompass-bridge-dark-1440x900-mid-events-chat.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 05-kompass-bridge-dark-1440x900-mid-social.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 06-kompass-bridge-dark-1440x900-bottom.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 07-settings-api-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 08-settings-api-dark-1440x900-bottom.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 09-dashboard-bridge-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "screenshots dark 1440×900: Kompass top/mid/bottom, Settings Eigene API, Dashboard live card",
+          "status": "pass",
+          "detail": "12 screenshots captured (Kompass 6 + v10 3 incl. char-switch buttons, named inventory + confirm dialog, clipped=0; Settings 2, clipped=0; Dashboard 1, overflowX=0)"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 10-settings-api-light-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 11-kompass-bridge-light-1440x900-top.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot kompass-v10-char-switch-light-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot kompass-v10-inventory-named-light-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot kompass-v10-char-switch-confirm-light-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 12-kompass-bridge-light-1440x900-mid-skillbar-metrics.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 13-kompass-bridge-light-1440x900-mid-events-chat.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 14-kompass-bridge-light-1440x900-bottom-social.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 15-dashboard-bridge-light-1440x900.png — overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS /\\\\/\\\\ Pumpkin Pie Apple Corn 20e /\\\\/\\\\  GotT 26  a /\\\\/\\\\  ZCoins | Go\",\"sw\":511,\"cw\":354}]"
+        },
+        {
+          "step": "screenshots light 1440×900: Kompass top/mid/bottom + Settings Eigene API + Dashboard live card",
+          "status": "pass",
+          "detail": "9 light screenshots captured (all overflowX=0; Kompass/Settings/v10 clipped=0 incl. confirm dialog); theme restored to dark"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "resize 1280×800 → renderer viewport 1280×800"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 16-kompass-bridge-dark-1280x800-top.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot kompass-v10-char-switch-dark-1280x800.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot kompass-v10-inventory-named-dark-1280x800.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot kompass-v10-char-switch-confirm-dark-1280x800.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 17-kompass-bridge-dark-1280x800-mid-events-chat.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 18-kompass-bridge-dark-1280x800-mid-social.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 19-kompass-bridge-dark-1280x800-bottom.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "1280×800 settings/Eigene API: overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "screenshots dark 1280×800: Kompass top/mid/bottom (overflow/clipping sweep logged)",
+          "status": "pass",
+          "detail": "7 screenshots captured at 1280×800 (overflowX=0, clipped=0, offscreen=0; incl. 3 v10 Kompass shots; settings/Eigene API clean); viewport restored 1440×900"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "shot 20-builds-apply-success-dark-1440x900.png — Builds editor with success toast \"Build im Spiel angewendet · QA Bridge Build\""
+        },
+        {
+          "step": "Builds: \"Im Spiel anwenden\" is provider-aware (ReforgedBridge) and applies via mock POST → success toast",
+          "status": "pass",
+          "detail": "badge \"ReforgedBridge verbunden\"; hint \"Sendet den Template-Code an ReforgedBridge und wendet ihn auf den akti…\"; click → toast \"Build im Spiel angewendet QA Bridge Build\"; RPC applyBuild {ok:true} (mock POST /player/build 200); empty code rejected (Invalid build template code)"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "bridge Kompass roster offers \"Wechseln\" buttons → confirm dialog (restart warning + \"Auto-Login ist ausgeschaltet …\") → Cancel only: game stayed stopped (pid null), no switch RPC side effect, no toast. Confirm button never clicked (would stop/launch the real Gw.exe); game:restartWithCharacter happy path + real restart remain unit-test only."
+        },
+        {
+          "step": "Kompass bridge roster: \"Weitere Charaktere\" with \"Wechseln\" buttons → confirm dialog (restart warning + login hint, autoLogin off) → Cancel leaves game stopped / no switch / no toast; invalid restartWithCharacter names rejected; bridge:setCharacter RPC known 200 / unknown 404 / empty rejected",
+          "status": "pass",
+          "detail": "roster: \"WEITERE CHARAKTERE\" [Mesmer Alt, Pvp Test] with 2 \"Wechseln\" buttons, launcher hint; dialog \"Charakter wechseln?\" + restart warning + login hint (autoLogin=false); Cancel → game stopped/pid null/char Mock Hero/no toast; restartWithCharacter invalid inputs (5) rejected; bridge:setCharacter RPC known id → {ok:true}, Mock Hero → Mesmer Alt → back; unknown → 404 not_found; empty rejected"
+        },
+        {
+          "step": "Settings → Eigene API: sections/controls render (mode segmented, toggles, poll interval, entity range/max entities, status grid, caps, buttons)",
+          "status": "pass",
+          "detail": "8 settings sections (incl. System + Updates); mode segmented [ReforgedBridge | Aus] active=ReforgedBridge; HUD toggle present (closed); badge Aktiv; toggles enabled/inject true; poll 4 options (1s/2s/3s/5s); range 1500 m / max 200; status Verbunden port=5291 v1.0.0 GWCA 4.13.1 pid=36012 protocol=v1, 13 caps; buttons [Jetzt injizieren | Neu suchen]"
+        },
+        {
+          "step": "Settings persist + clamp: poll interval → 2000 ms, entity range → 2000 (clamp 5000) + max entities → 42 (clamp 10), inject toggle off/on; snapshot entities follow range/limit",
+          "status": "pass",
+          "detail": "poll 1000→2000→1000; range 1500→2000 (entities 8→9 in range)→clamp 9999→5000→1500; max 200→42→clamp 5→10→200; injectOnLaunch true→false→true; all persisted in config.json api.bridge"
+        },
+        {
+          "step": "\"Bridge aktivieren\" off → bridge service stops (unavailable, data reset, actions rejected), Settings/Kompass/Dashboard show disabled state (bridge-only, no fallback provider); on → reconnects",
+          "status": "pass",
+          "detail": "enabled=false persisted → bridge unavailable (caps 0, data reset, port null, stays off after 1.4 s, rescan no-op); actions rejected (applyBuild/setCharacter/inject \"disabled\"); Settings badge Deaktiviert, status badge Deaktiviert, note + disabled buttons; diagnostics refbridge neutral; Dashboard \"Eigene API / Deaktiviert / ReforgedBridge ist deaktiviert\"; Kompass disabled setup + warning callout (no fallback card); enabled=true → connected pid=36012, data restored, Kompass connected"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "mock started: pid=27068 port=5291 (preferred 5291) bridgeVersion=1.0.0 gwcaVersion=4.13.1 protocol=1"
+        },
+        {
+          "step": "bridge-only mode \"ReforgedBridge\": reconnects; stops mock → disconnected setup without fallback card + diagnostics refbridge=false; restart mock + rescan → reconnects",
+          "status": "pass",
+          "detail": "bridge mode (2 modes [ReforgedBridge | Aus]): connected pid=36012; mock stopped → state=unavailable (error=\"fetch failed\"), diagnostics refbridge=ok:false; live setup without fallback card/URL input, 3 bridge actions enabled; mock restarted pid=27068 + \"Erneut suchen\" → connected pid=27068, 13 caps"
+        },
+        {
+          "step": "mode \"Aus\": API-off state on Kompass, sidebar \"Live-API / Deaktiviert\", dashboard \"Live-API\" disabled copy; back to ReforgedBridge reconnects",
+          "status": "pass",
+          "detail": "off: bridge unavailable, Kompass \"Live-API ist deaktiviert\" / badge \"Live-API deaktiviert\" / \"Einstellungen öffnen\", sidebar \"Live-API / Deaktiviert\", dashboard title=\"Live-API\" + \"Live-API deaktiviert\"; ReforgedBridge → connected pid=27068, sidebar \"Eigene API / Online\""
+        },
+        {
+          "step": "Settings \"Jetzt injizieren\" with no game running → graceful error toast (no crash, no Gw.exe, bridge stays connected)",
+          "status": "pass",
+          "detail": "toast \"Injektion fehlgeschlagen · Kein laufendes Gw.exe gefunden – starte das Spiel zuerst.\"; game state stopped; bridge still connected pid=27068; \"Neu suchen\" no-op safe"
+        },
+        {
+          "step": "final config api subtree equals defaults + token hygiene (config/app.log/bridge.log/snapshot) + diagnostics",
+          "status": "pass",
+          "detail": "config.api={\"mode\":\"bridge\",\"bridge\":{\"enabled\":true,\"injectOnLaunch\":true,\"pollIntervalMs\":1000,\"entityRange\":1500,\"maxEntities\":200}}; config.version=1; defaults hudOpen=false autoMinimize=false savedCharacterNames=[] quoteAlerts=[]; token absent from config.json, logs/app.log, bridge.log, bridge:getSnapshot; diagnostics refbridge=ok; discovery bridge-27068.json pid=27068 port=5291"
+        },
+        {
+          "step": "legacy config migration: old \"auto\" API mode → bridge + legacy HUD flag → window.hudOpen (legacy block stripped); old removed-provider mode → off; legacy settings section gone",
+          "status": "pass",
+          "detail": "auto→bridge + legacy hudOpen=true→window.hudOpen=true (legacy block stripped, bridge defaults filled, 8 sections, modes [ReforgedBridge | Aus]); removed-provider mode→off, hudOpen default false, sidebar \"Live-API / Deaktiviert\""
+        },
+        {
+          "step": "no console errors / page errors during bridge flows",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 externalNetworkNoise=0"
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "name": "11-updater",
+      "pass": 9,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 57656,
+      "results": [
+        {
+          "step": "start local mock update server (127.0.0.1, random port): manifests + 64 KiB payloads with valid sha256",
+          "status": "pass",
+          "detail": "port=57391; feeds: available v1.2.0 (relative assets, sha256 ef4636928161808e…), mismatch v1.2.1 (decoy sha256 3edc84b6f38bbf7b…), up-to-date v1.0.0; payload 65536 B"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-01-idle-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "launch Electron (fresh temp userData, dev/unpackaged) → Settings → Updates initial state (idle, v1.0.0 dev, defaults)",
+          "status": "pass",
+          "detail": "viewport 1440×900; nav 8 sections incl. System (Updates active); idle \"Noch nicht geprüft\" badge \"Bereit\"; version v1.0.0 · Entwicklungsversion; autoCheck on; repo default; feedUrl \"\"; config.update defaults; bootstrap.updateStatus idle/dev"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-02-invalid-url-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "invalid manifest URL validation in UI (ftp scheme / garbage / >500 chars): inline error, invalid input styling, never persisted; valid-looking URL keeps hint",
+          "status": "pass",
+          "detail": "ftp:// → \"Bitte eine gültige http(s)-URL …\" + is-invalid; \"not a url\" → same; 500+ chars → \"Höchstens 500 Zeichen.\"; javascript: → invalid; empty → hint restored; config.update.feedUrl stayed \"\" through all; screenshot updates-02-invalid-url"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-03-available-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-04-available-light-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-05-available-dark-1280x800.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "custom manifest v1.2.0 via UI: feedUrl persists in config.json → \"Jetzt prüfen\" → available (1.2.0, notes, installer asset 64 KB, sha256, relative URL resolved, source custom)",
+          "status": "pass",
+          "detail": "feedUrl persisted; check → available: latest 1.2.0, notes (7 lines), asset installer GW-Reforged-Tool-1.2.0-x64.exe 64 KB sha256 ef4636928161808e… url http://127.0.0.1:57391/assets/GW-Reforged-Tool-1.2.0-x64.exe (relative URL resolved); source custom; manifest fetched once (Accept application/json, UA GW-Reforged-Tool/1.0.0); no asset fetched; captured dark/light 1440 + dark 1280"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-06-downloading-dark-1440x900.png — state=downloading pct=\"12 %\" bytes=\"8 KB / 64 KB\" overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-07-downloaded-dev-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-08-downloaded-dev-light-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-09-downloaded-dev-dark-1280x800.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "download v1.2.0: click \"Update herunterladen\" → downloading progress (percent/bytes) → downloaded; file exists in temp userData/updates with matching SHA-256; dev runtime → install disabled + hint, canInstall:false; update:install dev guard returns error",
+          "status": "pass",
+          "detail": "progress mid-download 8192 B / 65536 B (12% → UI \"12 %\" \"8 KB / 64 KB\"); downloaded → GW-Reforged-Tool-1.2.0-x64.exe (65536 B, sha256 ef4636928161808e… == manifest); installKind dev, canInstall false, install button disabled + dev hint; RPC update:install → {ok:false,error:\"Updates cannot be installed in development mode\"}; app alive, file kept; captured dark/light 1440 + dark 1280"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-10-error-checksum-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-11-error-checksum-light-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-12-error-checksum-dark-1280x800.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "checksum mismatch (manifest v1.2.1 with wrong sha256): feed switch resets + cleans old download → check available 1.2.1 → download → error checksum_mismatch (localized + code), no final file, .part removed",
+          "status": "pass",
+          "detail": "feed switch reset + cleaned old download; check → available 1.2.1 (sha256 decoy 3edc84b6f38b…); download served payload sha256 8265f92b1d4c… → error checksum_mismatch; UI \"SHA-256-Prüfsumme stimmt nicht überein – die Datei wurde verworfen…\" + \"Code: checksum_mismatch\" + \"Erneut prüfen\"; updates/ empty (no final file, no .part); app.log records warning; captured dark/light 1440 + dark 1280"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-13-up-to-date-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-14-up-to-date-light-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-15-up-to-date-dark-1280x800.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "up-to-date manifest v1.0.0: feed switch → check → up_to_date (no asset, no download button, \"Du bist auf dem neuesten Stand.\")",
+          "status": "pass",
+          "detail": "check → up_to_date: latest 1.0.0 == current 1.0.0; badge \"Aktuell\", \"Du bist auf dem neuesten Stand.\" / \"Version 1.0.0 ist die neueste verfügbare Version.\"; asset null, no download/install button, updates/ empty; captured dark/light 1440 + dark 1280"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "v10 shot updates-16-feed-restored-idle-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+        },
+        {
+          "step": "note",
+          "status": "note",
+          "detail": "informational default GitHub check: state=error error=\"http 403 (rate limit)\" source=github asset=none ui=\"Zugriff verweigert (HTTP 403) – vermutlich hat GitHub das API-Limit erreicht. Bitte später\" (no download/install clicked, no GitHub asset fetched)"
+        },
+        {
+          "step": "restore custom manifest URL to empty via UI → config.json update.feedUrl=\"\" + status reset to idle; informational default GitHub check (tolerant, no download)",
+          "status": "pass",
+          "detail": "feedUrl cleared via UI → config.update.feedUrl=\"\" (defaults restored), status reset to idle, meta row hidden, screenshot updates-16; informational GitHub check (tolerant): state=error error=\"http 403 (rate limit)\" source=github asset=none ui=\"Zugriff verweigert (HTTP 403) – vermutlich hat GitHub das API-Limit erreicht. Bitte später\""
+        },
+        {
+          "step": "no console errors / page errors across the updater flow",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 externalNetworkNoise=0; fatal=0; 16 v10 screenshots in docs/screenshots/electron-v10"
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "name": "12-v100-features",
+      "pass": 11,
+      "fail": 0,
+      "skip": 0,
+      "durationMs": 29397,
+      "results": [
+        {
+          "step": "Settings → System: app:systemCheck 9 groups rendered (app,system,gpu,storage,game,mods,bridge,gwtoolbox,trade); diagnostics 9 checks; auto-minimize persists; Diagnose-Paket button enabled (not clicked)",
+          "status": "pass",
+          "detail": "groups [app, system, gpu, storage, game, mods, bridge, gwtoolbox, trade] / 18 DOM rows match app:systemCheck; App version 1.0.0; rerun ok; auto-minimize=true persisted in config.window; Diagnose-Paket button enabled (not clicked)"
+        },
+        {
+          "step": "GameView AutoLoginCard: saved character names chips/combobox persist via config:update, select + remove work",
+          "status": "pass",
+          "detail": "savedCharacterNames ['QA Hero','QA Alt'] persisted, chips + datalist options match, select→characterName, remove→['QA Hero'], case-insensitive dedupe ok"
+        },
+        {
+          "step": "mods game-dir-changed: ModsView banner + Dashboard/GameView callouts, backup gameDir badge + disabled restore on folder mismatch",
+          "status": "pass",
+          "detail": "mods:getState game-dir-changed (gameDir=C:\\Users\\FreakItOut\\AppData\\Local\\Temp\\gwrt-e2e-v100-k3lRxX\\fake-game, applied=c:\\gwrt-applied-game); ModsView banner + Dashboard .mods-dir-change + GameView .game-gamedir (apply not clicked); backup qa-old-dir badge+disabled restore, qa-current-dir enabled"
+        },
+        {
+          "step": "ModsView GWToolbox card: profile, plugin toggles persist in Plugins.json (unknown keys kept), World Completion preset validation + save persist fields",
+          "status": "pass",
+          "detail": "GWToolbox profile C:\\Users\\FreakItOut\\AppData\\Local\\Temp\\gwrt-e2e-v100-k3lRxX\\gwtoolbox-profile: 3 plugins ([on,off,on]), Inventory toggle on/off persisted w/ qa_keep preserved; WC validation rejected 65, -1, 1.5, 33 without writing; saved quality=2 restarts=24 passes=16 w/ unknown keys preserved"
+        },
+        {
+          "step": "QuotesTab price alarms: invalid config rejected by backend; create/toggle/delete via QuotesTab row bell persists trade.quoteAlerts",
+          "status": "pass",
+          "detail": "invalid price 0 rejected (Invalid config + UI inline error, not persisted); bell → .quote-alarm-form → price 5000 above → alert \"Vial of Dye [Black]\" persisted + listed \"ab 5.000 g\"; toggle off/on; delete → list empty + toast"
+        },
+        {
+          "step": "trade:quoteAlert main→renderer event handling: in-app toast (Preisalarm: name / price · condition), recent hit in „Preisalarm-Treffer“ card (AlertsTab), sound path runs without errors",
+          "status": "pass",
+          "detail": "trade:quoteAlert event → toast (info) \"Preisalarm: QA Preisalarm\" / \"5.500 g · ab 5.000 g\"; .quote-hits-card shows 1 hit \"QA Preisalarm · ab 5.000 g · Kurs: 5.500 g\"; sound path executed (no crash)"
+        },
+        {
+          "step": "bridge:snapshot with null names/null ping: inventory + Nearby show „(Name nicht lesbar)“, MetricsCard shows „n/v“ + „Nicht verfügbar“",
+          "status": "pass",
+          "detail": "inventory item \"(Name nicht lesbar)\" ×3; Nearby entity \"(Name nicht lesbar)\" #77; Ping tile is-na \"n/v\" / \"Nicht verfügbar\""
+        },
+        {
+          "step": "relaunch on same userData: auto-minimize=true, savedCharacterNames, GWToolbox edits persist; toggle auto-minimize back off",
+          "status": "pass",
+          "detail": "after relaunch: window.autoMinimizeOnGameStart=true (toggle restored, set back false), savedCharacterNames=['QA Hero'], quoteAlerts=[], World Completion 2/24/16, plugins [GWToolbox, World Completion]"
+        },
+        {
+          "step": "no console errors / page errors (main v1.0.0 feature pass)",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        },
+        {
+          "step": "ModsView GWToolbox card unavailable state: missing profile shows callout, no plugin list/World Completion form",
+          "status": "pass",
+          "detail": "unavailable card: \"GWToolbox-Profil nicht gefunden Installiere GWToolbox++ oder setze GW_REFORGED_G…\", no plugin rows / WC form"
+        },
+        {
+          "step": "no console errors / page errors (GWToolbox unavailable pass)",
+          "status": "pass",
+          "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
+        }
+      ]
+    }
+  ]
+}

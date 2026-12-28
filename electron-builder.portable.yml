@@ -1,0 +1,50 @@
+# Portable-only electron-builder config (used with `--config electron-builder.portable.yml`).
+#
+# The portable exe extracts to a random %TEMP% folder and runs from there. Electron's Windows
+# toast activator creates/updates a Start Menu shortcut named after the EXE ProductName on the
+# first notification, so a portable build must NOT share the installed app's ProductName:
+# `GW Reforged Tool Portable` gets its own `GW Reforged Tool Portable.lnk` instead of rewriting
+# the installed `GW Reforged Tool.lnk`.
+#
+# The runtime app JS still calls `app.setName('GW Reforged Tool')`, so userData stays
+# %APPDATA%\GW Reforged Tool and settings are shared with the installed app.
+appId: de.freakitout.gwreforgedtool
+productName: GW Reforged Tool Portable
+copyright: Copyright © 2026 FreakItOut
+directories:
+  output: release-portable
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: resources
+    to: resources
+    filter:
+      - "icon.ico"
+      - "icon.png"
+  - from: native/dist/win-x86
+    to: bridge
+    filter:
+      - "refbridge.dll"
+      - "refbridge-injector.exe"
+      - "refbridge-mock.exe"
+      - "refbridge_gwca.dll"
+      - "README.txt"
+asar: true
+compression: maximum
+win:
+  icon: resources/icon.ico
+  target:
+    - target: portable
+      arch: [x64]
+  artifactName: GW-Reforged-Tool-${version}-${arch}.${ext}
+portable:
+  artifactName: GW-Reforged-Tool-${version}-portable.${ext}
+linux:
+  target: [AppImage]
+  category: Game
+  icon: resources/icon.png
+mac:
+  target: [dmg]
+  category: public.app-category.games
