@@ -1,0 +1,4 @@
+# Keep LF in the repository and working tree on all platforms (Windows CI runners default to
+# core.autocrlf=true, which converted resources/icon.svg to CRLF and broke
+# `node scripts/build-icons.mjs --check` because the generator compares exact bytes).
+* text=auto eol=lf
