@@ -10,6 +10,8 @@ Inspiriert von *FreakItOuts GW2 Tool* (deutschsprachige, dunkle, funktionstiefe 
 
 > **Fan-Projekt** – nicht mit ArenaNet oder NCSoft verbunden. Keine Spiel-Assets enthalten.
 
+**Releases:** [v1.0.0 auf GitHub](https://github.com/FreakItOut/GW-Reforged-Tool/releases/tag/v1.0.0) · Repository: [FreakItOut/GW-Reforged-Tool](https://github.com/FreakItOut/GW-Reforged-Tool)
+
 ### Screenshots (Deutsch / English)
 
 Jede Ansicht in beiden Sprachen (`docs/screenshots/v1.0.0/de/` und `docs/screenshots/v1.0.0/en/`, jeweils 10 identische Dateinamen):

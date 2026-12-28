@@ -3650,3 +3650,29 @@ awaits the Commander's separate GO). Details in the final report.
 - **NSIS installer** was built and verified on disk but not installed in this run.
 - **Publication (commander):** push repo `FreakItOut/GW-Reforged-Tool` and create GitHub release tag
   `v1.0.0` with installer, portable and `latest.json` (separate GO).
+
+#### Publication (2026-12-28)
+
+- **Repository:** https://github.com/FreakItOut/GW-Reforged-Tool (public, default branch `main`, MIT license).
+- **Release:** https://github.com/FreakItOut/GW-Reforged-Tool/releases/tag/v1.0.0 -
+  tag `v1.0.0` → commit `3f96739d8586d614a231127bfd7b62748d8bb8d1`, publishedAt `2026-12-28T22:49:13Z`,
+  not draft, not prerelease.
+- **Assets uploaded** (all `state: uploaded`, names match `latest.json` URLs):
+  - `GW-Reforged-Tool-1.0.0-x64.exe` - 127.278.687 B - `E335448184A7E09D2A34AEA6C684CA1F926E5FB70B2540DBAD27A70198BF1D90`
+  - `GW-Reforged-Tool-1.0.0-portable.exe` - 114.570.424 B - `4EDE903D18DA78955DD7197BA780B99ED35F512ACF6733F0105F2EA283331236`
+  - `GW-Reforged-Tool-1.0.0-x64.exe.blockmap` - 134.113 B - `0705DAF849FCF33B72835411B8E5AD1FC1A936171FD238E0BDAD56070A5DDBF0`
+  - `latest.json` - 1.728 B - `C2304F0CC7CABDCD7060745732655FD1B85AF2249945BF2438BCB4BAF0CFA2A3`
+- **URL verification:** HTTP 200 for all four release asset URLs and for
+  `https://github.com/FreakItOut/GW-Reforged-Tool/releases/latest/download/latest.json`; downloaded
+  `latest.json` is byte-identical to `release\latest.json` (both direct and `/releases/latest/download/`
+  URLs). Raw screenshot URLs (DE + EN dashboard) return HTTP 200 with bytes identical to the local files
+  (470.935 B / 467.601 B).
+- **Release notes:** German + English, with DE/EN screenshot tables (20 raw URLs) and the download table;
+  zero legacy-word occurrences.
+- **CI:** run https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52402197735 (commit
+  `3f96739`, workflow `CI`, job `Typecheck, test & build (Windows, Node 22)`) - **conclusion: failure**.
+  Failed step: `Install dependencies` (`npm ci` → `postinstall`: `node scripts/postinstall.cjs`).
+  Cause: `scripts/postinstall.cjs` contains ESM syntax (`import fs from 'node:fs';`) in a `.cjs` file,
+  which throws `SyntaxError: Cannot use import statement outside a module` on Node 22 (and locally on
+  Node 24). Not caused by the release artifacts; needs a code fix (e.g. convert `postinstall.cjs` to
+  CommonJS `require` or rename to `.mjs` and update the `postinstall` script) in a follow-up commit.
