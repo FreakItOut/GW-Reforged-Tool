@@ -3497,8 +3497,8 @@ Bundle checks: `out/main/index.js` contains `gwreforgedtool.portable`, `gwreforg
 | `native/dist/win-x86/refbridge_gwca.dll` | 535.054 B (unchanged) | `791FE6A66430161B8E24B0038F0BBA74CDC421885467F35E16D4B915CA5F967C` |
 | `cargo test --workspace` | not run in this release build (native unchanged) | last stand: 63 passed |
 | `npm run typecheck` | exit 0 | PASS (Node + Web) |
-| `npm test` | exit 0 | **57 test files / 1027 tests passed** |
-| `npx vitest run tests/unit` | exit 0 | **43 test files / 851 tests passed** |
+| `npm test` | exit 0 | **58 test files / 1029 tests passed** |
+| `npx vitest run tests/unit` | exit 0 | **44 test files / 853 tests passed** |
 | `npx vitest run tests/ui` | exit 0 | **14 test files / 176 tests passed** |
 | QA final E2E | 12 flows / 110 steps | **PASS - 110 passed, 0 failed, 0 skipped in 360.3 s** (app version 1.0.0 confirmed, sidebar language switch green, `startMenuGuard` 0 violations / 59 `.lnk`, `startMenuCleanup` removed dev-only `Electron.lnk`) |
 
@@ -3509,9 +3509,9 @@ Bundle checks: `out/main/index.js` contains `gwreforgedtool.portable`, `gwreforg
 | # | Command | Exit | Result |
 |---|---|---|---|
 | 1 | `npm run typecheck` | 0 | PASS - no errors. |
-| 2 | `npm test` | 0 | PASS - Vitest 5.1.2: **57 files (57), 1027 tests (1027)** (14.73 s). |
-| 3 | `npx vitest run tests/unit` | 0 | PASS - **43 files (43), 851 tests (851)** (14.74 s). |
-| 4 | `npx vitest run tests/ui` | 0 | PASS - **14 files (14), 176 tests (176)** (5.58 s). |
+| 2 | `npm test` | 0 | PASS - Vitest 5.1.2: **58 files (58), 1029 tests (1029)** (14.82 s; re-run after the `postinstall.cjs` CI fix, incl. `tests/unit/postinstall-script.test.ts`). |
+| 3 | `npx vitest run tests/unit` | 0 | PASS - **44 files (44), 853 tests (853)** (14.64 s). |
+| 4 | `npx vitest run tests/ui` | 0 | PASS - **14 files (14), 176 tests (176)** (5.41 s). |
 | 5 | `npm run build` | 0 | PASS - typecheck + electron-vite build; `out/main` 1.790,44 kB, `out/preload` 2,62 kB, renderer `index-DYCUdypw.js` 1.608,31 kB / `index-Cw6_75j0.css` 247,26 kB. |
 | 6 | `npx electron-builder --win nsis --x64` | 0 | Built NSIS installer + blockmap and `release\win-unpacked` with ProductName `GW Reforged Tool`, FileVersion `1.0.0` (electron-builder 26.18.0, win32 x64, Electron 45.8.2; signing skipped - no certificate). |
 | 7 | `npx electron-builder --win portable --x64 --config electron-builder.portable.yml` | 0 | Built `release-portable\GW-Reforged-Tool-1.0.0-portable.exe` (ProductName `GW Reforged Tool Portable`, FileVersion 1.0.0). |
@@ -3669,10 +3669,15 @@ awaits the Commander's separate GO). Details in the final report.
   (470.935 B / 467.601 B).
 - **Release notes:** German + English, with DE/EN screenshot tables (20 raw URLs) and the download table;
   zero legacy-word occurrences.
-- **CI:** run https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52402197735 (commit
-  `3f96739`, workflow `CI`, job `Typecheck, test & build (Windows, Node 22)`) - **conclusion: failure**.
-  Failed step: `Install dependencies` (`npm ci` → `postinstall`: `node scripts/postinstall.cjs`).
-  Cause: `scripts/postinstall.cjs` contains ESM syntax (`import fs from 'node:fs';`) in a `.cjs` file,
-  which throws `SyntaxError: Cannot use import statement outside a module` on Node 22 (and locally on
-  Node 24). Not caused by the release artifacts; needs a code fix (e.g. convert `postinstall.cjs` to
-  CommonJS `require` or rename to `.mjs` and update the `postinstall` script) in a follow-up commit.
+- **CI (initial failure, resolved):** the first two CI runs
+  (https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52402197735 on `3f96739` and
+  https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52402677512 on `2926fb5`) failed in
+  `Install dependencies` (`npm ci` → `postinstall`: `node scripts/postinstall.cjs`) with
+  `SyntaxError: Cannot use import statement outside a module`, because `scripts/postinstall.cjs`
+  contained ESM syntax (`import fs from 'node:fs';`) in a `.cjs` file.
+  **Resolution:** backend converted `scripts/postinstall.cjs` to valid CommonJS
+  (`const fs = require('node:fs'); const path = require('node:path');`) and added the regression test
+  `tests/unit/postinstall-script.test.ts` (2 tests). Verified by devops: `node scripts/postinstall.cjs`
+  exit 0, `npm run typecheck` exit 0, `npm test` **58 files / 1029 tests** (unit 44/853, ui 14/176).
+  Pushed as commit `fix: make postinstall script valid CommonJS + regression test` on `main` (CI run
+  and commit hash are documented in the follow-up docs commit below).

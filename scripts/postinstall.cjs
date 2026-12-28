@@ -1,7 +1,7 @@
 // Keeps `npm install` robust in environments where the Electron binary download is slow.
 // electron-vite does not require postinstall scripts to be executed for typecheck/tests.
-import fs from 'node:fs';
-import path from 'node:path';
+const fs = require('node:fs');
+const path = require('node:path');
 
 const marker = path.join('node_modules', 'electron', 'dist', 'electron.exe');
 if (process.platform === 'win32' && !fs.existsSync(marker)) {
