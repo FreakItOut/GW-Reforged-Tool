@@ -4,7 +4,7 @@ dist/
 !native/dist/
 native/target/
 release/
-release-portable/
+release-portable*/
 .vite/
 coverage/
 test-results/

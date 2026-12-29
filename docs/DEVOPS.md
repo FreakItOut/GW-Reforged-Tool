@@ -12,9 +12,9 @@ and release procedure for **GW Reforged Tool** (`de.freakitout.gwreforgedtool`, 
 > Rust audit ignore entries were removed. CI now has pinned actions, a Rust job and audits without
 > ignores; `.github/workflows/e2e.yml` adds a nightly/manual E2E smoke run; release automation builds,
 > attests and publishes via `release.yml` on `v*` tags.
-> See the final section **"v1.1.0 Build TODO (Phase 4) (AUTHORITATIVE - Release v1.1.0)"** for the
-> build checklist and `TODO (Phase 4)` placeholders (final packaging/docs after QA's 1.1.0 E2E rerun).
-> All earlier builds (through 1.0.0) are superseded and kept for history only.
+> See the final section **"v1.1.0 Build 2026-12-29 (AUTHORITATIVE - Release v1.1.0)"** for the release
+> candidate measurements, verification, smoke/guard results, E2E outcome and Auto-Update channel.
+> All earlier builds (through 1.0.2) are superseded and kept for history only.
 
 ---
 
@@ -3798,16 +3798,15 @@ Documented in `docs/UPDATE_SPEC.md` §10 and both READMEs: a beta/test channel c
 
 ---
 
-### v1.1.0 Build TODO (Phase 4) (AUTHORITATIVE - Release v1.1.0)
+### v1.1.0 Build 2026-12-29 (AUTHORITATIVE - Release v1.1.0)
 
-> **PREP DONE / FINAL BUILD PENDING QA RERUN.** Version `1.1.0` is set in `package.json` and
-> `package-lock.json` (root `version` + `packages[""].version`; no dependency changes). All measured
-> values below are `TODO (Phase 4)` until the final build/packaging/smoke run after QA's v1.1.0 E2E
-> rerun. Heading will be dated `v1.1.0 Build 2026-12-2x … (AUTHORITATIVE - Release v1.1.0)`.
+**What changed:** **v1.1.0 - Funktions- und Komfort-Update**, superseding **v1.0.0**. `package.json` and
+`package-lock.json` (root `version` + `packages[""].version`) are **1.1.0** (no dependency changes).
+The final `out/` was built from the frozen sources at **2026-12-29 16:08:00-16:08:03 UTC**
+(17:08 local) and was **not rebuilt** after packaging or after QA's E2E. Release-candidate packaging:
+NSIS 17:55 local, portable 18:02 local, `latest.json` 18:03 local, smoke/guard 18:03 local.
 
-**What changed in v1.1.0 (Funktions- und Komfort-Update):**
-
-- **First-run language auto-detection** (`src/shared/domain/firstRunLocale.ts`): fresh profile → German for German OS display language, else English; `GW_REFORGED_UI_LOCALE=de|en` override; existing config keeps stored locale.
+- **First-run language auto-detection** (`src/shared/domain/firstRunLocale.ts`): fresh profile → German for a German Windows display language, otherwise English; `GW_REFORGED_UI_LOCALE=de|en` override; existing config keeps its stored locale.
 - **Auto-updater comfort**: 24 h background re-check, tray hint „Update verfügbar: vX.Y.Z“ (EN „Update available: vX.Y.Z“) jumping to Settings → Updates, `update.installOnQuit` (default false).
 - **Focus HUD controls**: `window.hudOpacity` (0.3–1.0), `window.hudClickThrough`, `window.hudBounds`; RPCs `hud:getOptions`, `hud:setOptions`, `hud:resetPosition`; `src/shared/domain/hudGeometry.ts` clamps to connected displays.
 - **Trade trends**: `src/main/services/priceHistory.ts`, `price-history.jsonl`, RPC `trade:priceHistory`, 7-day Min/Max/Median/Δ/range sparklines for watchlist quotes.
@@ -3817,99 +3816,224 @@ Documented in `docs/UPDATE_SPEC.md` §10 and both READMEs: a beta/test channel c
 - **Inventory valuation**: `src/renderer/src/lib/valuation.ts`, values items against trader quotes, „X von Y bewertet“.
 - **Accessibility**: status shapes, `role=group`, keyboard-shortcut overview.
 - **"Problem melden" button**: redacted diagnostics ZIP + summary to clipboard (`src/renderer/src/lib/report.ts`), no telemetry.
-- **Onboarding first-steps checklist**.
-- **Lazy-loaded views**: code-split renderer views.
-- **Localized backend error messages** (DE/EN, original text kept).
-- **Native bridge**: `serde_json` bumped `1.0.150` → `1.0.157` in `native/**/Cargo.toml` + `native/Cargo.lock`; rebuilt `refbridge.dll` **600.064 B**, SHA-256 **`87468c907e5a2dc5bb9a9e047e26eb80676d6ed5ca4494186d3dac579c1393d8`**; other 4 bridge files unchanged. The 3 `rustsec/audit-check` ignores (`RUSTSEC-2026-0649/-0650/-0659`) were removed from `.github/workflows/ci.yml` (commit `b9e204b6`); CI Rust audit passes without ignores once `native/**` is on `main`.
+- **Onboarding first-steps checklist**; **lazy-loaded views** (code splitting); **localized backend error messages** (DE/EN, original text kept).
+- **Native bridge**: `serde_json` bumped `1.0.150` → `1.0.157` in `native/**/Cargo.toml` + `native/Cargo.lock`; rebuilt `refbridge.dll` **600.064 B**, SHA-256 **`87468c907e5a2dc5bb9a9e047e26eb80676d6ed5ca4494186d3dac579c1393d8`**; the other 4 bridge files are unchanged. The 3 `rustsec/audit-check` ignores (`RUSTSEC-2026-0649/-0650/-0659`) were removed from `.github/workflows/ci.yml` (commit `b9e204b6`); CI Rust audit passes without ignores on `main`.
 - **CI / release**: `.github/workflows/ci.yml` (pinned SHAs, Node + Rust jobs, `npm audit --omit=dev` gate, report-only full audit, Rust advisory scan without ignores); `.github/workflows/release.yml` (tag `v*` / manual dry-run); `.github/workflows/e2e.yml` (nightly + manual E2E smoke); `.github/dependabot.yml`; `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/RELEASE_CHECKLIST.md`, issue/PR templates; `README.en.md` + language switcher.
 
-**E2E workflow notes (`.github/workflows/e2e.yml`):** Electron 45 ships without a `postinstall` download, so the workflow runs `node node_modules/electron/install.js` after `npm ci`. GitHub-hosted Windows runners are en-US, therefore the job sets `GW_REFORGED_UI_LOCALE=de` (flow 02 overrides it per launch for its English first-run test) and a 30-minute timeout. On 2026-12-29 the first run reached real Electron launches on `windows-latest` (after fixing the missing binary), but the remote `tests/e2e/**` was still the pre-1.1.0 QA version (asserting app version 1.0.0 and German default without the locale override), so the smoke subset failed and hit the then-15-minute timeout (run 52561914576). The workflow awaits QA's updated E2E tests being committed; no `continue-on-error` was added so failures stay visible.
+**E2E workflow notes (`.github/workflows/e2e.yml`):** Electron 45 ships without a `postinstall` download, so the workflow runs `node node_modules/electron/install.js` after `npm ci`. GitHub-hosted Windows runners are en-US, therefore the job sets `GW_REFORGED_UI_LOCALE=de` (flow 02 overrides it per launch for its English first-run test) and a 30-minute timeout.
 
-**Consumed `out/`** (Phase 4 fresh `npm run build`):
+**QA final E2E (against the final `out/`, not rebuilt):** **12 flows / 120 steps - 120 passed, 0 failed,
+0 skipped in 374.9 s**; app version 1.1.0 verified; `--smoke` subset **50/0 in 79.5 s** (50 steps);
+`docs/qa/last-run.json` `generatedAt` `2026-12-29T16:53:37.137Z`, totals 120/0/0,
+`releaseShots {ok:true, found:20/20, pairsCompared:10, identicalPairs:[]}`, `startMenuGuard`
+0 violations / 59 `.lnk`, `startMenuCleanup` removed dev-only `Electron.lnk`. The QA harness got a
+`saveScreenshot` retry for transient Windows file locks. Real Start Menu after all runs: only
+`GW Reforged Tool.lnk` → `%LOCALAPPDATA%\Programs\GW Reforged Tool\GW Reforged Tool.exe` with stable
+AUMID `de.freakitout.gwreforgedtool`; no `Electron.lnk`, no `GW Reforged Tool Portable.lnk`.
+
+**Consumed `out/`** (built 2026-12-29 16:08:00-16:08:03 UTC, not rebuilt afterwards; `package.json` version **1.1.0**):
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `out/main/index.js` | TODO (Phase 4) | TODO (Phase 4) |
-| `out/preload/index.js` | TODO (Phase 4) | TODO (Phase 4) |
-| `out/renderer/index.html` | TODO (Phase 4) | TODO (Phase 4) |
-| `out/renderer/assets/index-*.js` (name: TODO (Phase 4)) | TODO (Phase 4) | TODO (Phase 4) |
-| `out/renderer/assets/index-*.css` (name: TODO (Phase 4)) | TODO (Phase 4) | TODO (Phase 4) |
+| `out/main/index.js` | 1.835.753 | `FA62684AE79E88BA63C7D9124C4034A477FBE24DFD0938BF47BAC71AFB01FB56` |
+| `out/preload/index.js` | 2.729 | `A1FCB6B242AC8AE8DBC47E5A633431C31FC3D8CEC3F5F74BE87667FD5B984527` |
+| `out/renderer/index.html` | 3.615 | `7A0FFDF176C63C488F702CCC56837F2E1D335E7B1BC430D3D09CAD9E99D17A2E` |
+| `out/renderer/assets/index-CPtnzPdi.js` | 714.882 | `5A1D5AA4EB3C97B23DD140F9E13E7081B2FA57D88419A0165B412E6F9EECF4C4` |
+| `out/renderer/assets/index-DzFAH5eE.css` | 259.164 | `ADC55E46B3440EDB28B779F110977526D486C5F7815DA2A2B0F6F977DDEB0C37` |
 
-**Native dist / tests (Phase 4):**
+71 renderer assets in total (2.275.970 B). Bundle checks: `out/main/index.js` contains
+`gwreforgedtool.portable`, `gwreforgedtool.dev`, `resolveWindowsAppUserModelId`,
+`isPortableWindowsRun`, `cleanupPortableToastShortcut`, `PORTABLE_PRODUCT_NAME = "GW Reforged Tool
+Portable"`, `GW_REFORGED_UI_LOCALE`, `hud:setOptions`, `trade:priceHistory`, `trade:exportCsv`;
+the renderer bundle contains `sidebar-language`, `nav.language`, `hud:setOptions`,
+`trade:priceHistory`, `trade:exportCsv`, `font-scale`, `gwtoolbox-verification`,
+`inventory-valuation`, `report-issue-button`, `updates-install-on-quit`, `onboarding-checklist`;
+`out/preload/index.js` exists (2.729 B).
+
+**Native dist / tests:**
 
 | Item | Bytes / Value | SHA-256 / Result |
 |---|---|---|
 | `native/dist/win-x86/refbridge.dll` | 600.064 B | `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8` |
-| `cargo test --manifest-path native/Cargo.toml` | 63 tests (backend report) | TODO (Phase 4) CI result |
-| `npm run typecheck` | TODO (Phase 4) | TODO (Phase 4) |
-| `npm test` | 76 files / 1196 tests (unit 51/939, UI 25/257) | TODO (Phase 4) |
-| QA final E2E (1.1.0 build) | 12 flows / 120 steps (previous run 374.8 s) | TODO (Phase 4) rerun |
+| `cargo test --manifest-path native/Cargo.toml` | 63 tests | CI native job: PASS (run 52560197058) |
+| `npm run typecheck` | exit 0 | PASS (Node + Web) |
+| `npm test` | exit 0 | **76 test files / 1196 tests passed** (15.38 s) |
+| `npx vitest run tests/unit` | exit 0 | **51 test files / 939 tests passed** (14.61 s) |
+| `npx vitest run tests/ui` | exit 0 | **25 test files / 257 tests passed** (5.72 s) |
+| QA final E2E | 12 flows / 120 steps | **PASS - 120 passed, 0 failed, 0 skipped in 374.9 s** (`--smoke` 50/0 in 79.5 s) |
 
-#### Commands and results (Phase 4 plan)
+#### Commands and results
 
 | # | Command | Exit | Result |
 |---|---|---|---|
-| 1 | `npm run typecheck` | TODO (Phase 4) | TODO (Phase 4) |
-| 2 | `npm test` (+ unit/ui) | TODO (Phase 4) | TODO (Phase 4) |
-| 3 | `npm run build` | TODO (Phase 4) | TODO (Phase 4) |
-| 4 | `npx electron-builder --win nsis --x64 --publish never` | TODO (Phase 4) | TODO (Phase 4) |
-| 5 | `npx electron-builder --win portable --x64 --config electron-builder.portable.yml --publish never` | TODO (Phase 4) | TODO (Phase 4) |
-| 6 | Move portable exe from `release-portable/` to `release/`, delete `release-portable/` | TODO (Phase 4) | TODO (Phase 4) |
-| 7 | Remove superseded 1.0.0 artifacts + old `latest.json` | TODO (Phase 4) | `release/` must contain only 1.1.0 artifacts + `win-unpacked/` + `latest.json` + `builder-debug.yml` (+ optional `SHA256SUMS.txt`) |
-| 8 | `node scripts/release-notes.mjs --version 1.1.0 --ascii-out release/latest-notes.txt --body-out release/release-body.md --release-dir release` | TODO (Phase 4) | TODO (Phase 4) |
-| 9 | `node scripts/make-update-manifest.mjs --notes-file release/latest-notes.txt` + `--check` | TODO (Phase 4) | TODO (Phase 4) (expect `[PASS] manifest OK`) |
-| 10 | `node scripts/make-checksums.mjs --out release/SHA256SUMS.txt <4 files>` | TODO (Phase 4) | TODO (Phase 4) |
-| 11 | `node scripts/verify-package.mjs` (full) | TODO (Phase 4) | TODO (Phase 4) (expect 21 passed, 0 failed, 0 warnings) |
-| 12 | Isolated portable smoke + Start Menu guard (graceful quit) | TODO (Phase 4) | TODO (Phase 4) |
-| 13 | `gh workflow run release.yml -f dry_run=true` (optional re-check) | TODO (Phase 4) | TODO (Phase 4) (previous dry-run 52552576639 success) |
+| 1 | `npm run typecheck` | 0 | PASS - no errors. |
+| 2 | `npm test` | 0 | PASS - Vitest 5.1.2: **76 files (76), 1196 tests (1196)** (15.38 s). |
+| 3 | `npx vitest run tests/unit` | 0 | PASS - **51 files (51), 939 tests (939)** (14.61 s). |
+| 4 | `npx vitest run tests/ui` | 0 | PASS - **25 files (25), 257 tests (257)** (5.72 s). |
+| 5 | `npm run build` | 0 | PASS - 56 main modules / 2313 renderer modules; `out/main/index.js` 1.835.753 B, `out/preload/index.js` 2.729 B, `index-CPtnzPdi.js` 714.882 B, `index-DzFAH5eE.css` 259.164 B (2026-12-29 16:08 UTC). |
+| 6 | `npx electron-builder --win nsis --x64 --publish never` | 0 | Built `release\GW-Reforged-Tool-1.1.0-x64.exe`, blockmap and `release\win-unpacked\` (ProductName `GW Reforged Tool`, FileVersion 1.1.0). |
+| 7 | `npx electron-builder --win portable --x64 --config electron-builder.portable.yml --publish never "-c.directories.output=$env:TEMP\opencode\gwref-portable-release"` | 0 | Built `GW-Reforged-Tool-1.1.0-portable.exe` (ProductName `GW Reforged Tool Portable`, FileVersion 1.1.0). The output-dir override was needed because the default `release-portable\win-unpacked.tmp\resources\default_app.asar` was held open by another process (`Paseo.exe`) on this machine, causing EBUSY; the artifact name and contents are identical. |
+| 8 | Move portable exe into `release/`, remove temp output dir | 0 | `release/` holds only the 1.1.0 artifacts + `win-unpacked/` + `latest.json` + `SHA256SUMS.txt` + `builder-debug.yml`. |
+| 9 | Remove superseded 1.0.0 artifacts + old `latest.json`/`SHA256SUMS.txt` (and transient `latest.yml`) | 0 | `release/` contains only 1.1.0 files. |
+| 10 | `node scripts/make-update-manifest.mjs --notes-file <German ASCII notes>` | 0 | Wrote `release/latest.json` (1.797 B, `EAA09499…FF52B`): version 1.1.0, installer 127.315.089 B `5B58B960…EC16A`, portable 114.602.633 B `013407DB…ABDC4`, base URL `https://github.com/FreakItOut/GW-Reforged-Tool/releases/download/v1.1.0/`. |
+| 11 | `node scripts/make-update-manifest.mjs --check` | 0 | `[PASS] manifest OK`. |
+| 12 | `node scripts/make-checksums.mjs --out release/SHA256SUMS.txt <4 files>` | 0 | Wrote `release/SHA256SUMS.txt` (383 B, `D4BED59F…94FCD`) with installer, portable, blockmap and `latest.json`. |
+| 13 | `node scripts/verify-package.mjs` (full) | 0 | **21 passed, 0 failed, 0 warnings** (output below). |
+| 14 | Isolated portable smoke + Start Menu guard (graceful quit) | 0 | **PASS** - see below. |
 
 #### Verification output (`node scripts/verify-package.mjs`, full mode)
 
 ```
-TODO (Phase 4)
+[PASS] resources/icon.svg exists and is the brand mark ÔÇö 1630 bytes, viewBox 0 0 32 32
+[PASS] resources/icon.png is 512├ù512 RGBA ÔÇö 512├ù512, 8-bit RGBA, 52386 bytes
+[PASS] resources/icon.ico has all required sizes ÔÇö 7 entries: 16 bmp, 24 bmp, 32 bmp, 48 bmp, 64 bmp, 128 bmp, 256 png; 127383 bytes
+[PASS] out/main/index.js and out/preload/index.js exist ÔÇö main + preload present
+[PASS] out/preload/index.js only requires "electron" ÔÇö require("electron") only (sandbox-safe)
+[PASS] out/main/index.js externalises "tar" and package.json declares it ÔÇö tar externalised; main = ./out/main/index.js
+[PASS] out/renderer/index.html contains the production CSP meta tag ÔÇö 11 directives match
+[PASS] out/renderer/index.html references relative, existing assets ÔÇö ./assets/index-CPtnzPdi.js, ./assets/ui-6X83Du_5.js, ./assets/hooks-DmvQnZ2i.js, ./assets/x-wcmrYq8d.js, ./assets/shield-exclamation-point-D7o2Ty0p.js, ./assets/triangle-exclamation-point-BoDfcRVr.js, ./assets/info-C5WBu0WL.js, ./assets/Modal-yO11zv7r.js, ./assets/Logo-DQpnYQxb.js, ./assets/useGame-CeaV7yUR.js, ./assets/puzzle-CQmDXiZJ.js, ./assets/arrow-left-right-Iwn2QLym.js, ./assets/calendar-days-BcgyBl_c.js, ./assets/swords-Cx-naakw.js, ./assets/zap-DBYiy0ix.js, ./assets/rotate-cw-BfDEYMcz.js, ./assets/settings-2-C-b_0zHn.js, ./assets/trash-zJ3D-ezI.js, ./assets/circle-check-BhVk9nkg.js, ./assets/search-C5Wg2BCk.js, ./assets/bell-DSZ0du4a.js, ./assets/play-VQEOPPXG.js, ./assets/sparkles-C142L1o8.js, ./assets/circle-dashed-C-uia6lR.js, ./assets/wrench-Be6pqUC5.js, ./assets/refresh-cw-CsY4HPbU.js, ./assets/folder-open-CFGrm75D.js, ./assets/clock-D1NrE5s8.js, ./assets/heart-pulse-CNsyGUW8.js, ./assets/activity-Dh4lQMo5.js, ./assets/index-DzFAH5eE.css
+[PASS] out/renderer CSS font/asset url() references exist ÔÇö 12 url() refs checked in 1 CSS file(s)
+[PASS] native bridge runtime files exist with expected PE machines ÔÇö refbridge.dll, refbridge-injector.exe, refbridge_gwca.dll x86 (0x014c); refbridge-mock.exe x64 (0x8664); README.txt present; no gwca.dll
+[PASS] native/dist/win-x86/refbridge_gwca.dll matches vendored native/vendor/refbridge_gwca.dll ÔÇö SHA-256 791FE6A6ÔÇªF967C identical to native/vendor/refbridge_gwca.dll
+[PASS] electron-builder.yml runtime path contract ÔÇö extraResources resourcesÔåÆresources + native/dist/win-x86ÔåÆbridge (5 runtime files); win.icon resources/icon.ico; linux.icon resources/icon.png
+[PASS] packaged exe exists (release/win-unpacked/GW Reforged Tool.exe) ÔÇö 239.4 MB
+[PASS] resources/app.asar exists and contains the app ÔÇö out/main, out/preload, out/renderer, package.json, node_modules/tar packed (39.9 MB)
+[PASS] packaged resources/resources/icon.ico matches source ÔÇö 7 entries, identical to resources/icon.ico
+[PASS] packaged resources/resources/icon.png matches source ÔÇö 512├ù512, identical to resources/icon.png
+[PASS] no dev-only assets shipped in resources/resources ÔÇö icon.ico, icon.png
+[PASS] packaged resources/bridge matches native/dist/win-x86 byte-for-byte ÔÇö 5 files directly in resources/bridge (refbridge_gwca.dll present, no gwca.dll), SHA-256 identical (refbridge.dll=87468C90ÔÇª, refbridge-injector.exe=D55C122BÔÇª, refbridge-mock.exe=9CBD1642ÔÇª, refbridge_gwca.dll=791FE6A6ÔÇª, README.txt=FE9BA7A3ÔÇª)
+[PASS] packaged resources/bridge PE machines match architecture contract ÔÇö refbridge.dll, refbridge-injector.exe, refbridge_gwca.dll 0x014c (x86); refbridge-mock.exe 0x8664 (x64)
+[PASS] release artifacts present ÔÇö builder-debug.yml, GW-Reforged-Tool-1.1.0-portable.exe, GW-Reforged-Tool-1.1.0-x64.exe, GW-Reforged-Tool-1.1.0-x64.exe.blockmap, latest.json, win-unpacked
+[PASS] main resolveIconPath() includes process.resourcesPath/resources/icon.ico|png ÔÇö found in src/main/windows.ts
+
+Summary: 21 passed, 0 failed, 0 warning(s) ÔÇö mode: full (out/ + packaged)
+Runtime icon path contract:
+  process.resourcesPath      = C:\Users\FreakItOut\Documents\GW Reforged Tool\release\win-unpacked\resources
+  icon (primary / fallback)  = C:\Users\FreakItOut\Documents\GW Reforged Tool\release\win-unpacked\resources\resources\icon.ico | C:\Users\FreakItOut\Documents\GW Reforged Tool\release\win-unpacked\resources\resources\icon.png
+  bridge bin dir             = C:\Users\FreakItOut\Documents\GW Reforged Tool\release\win-unpacked\resources\bridge
 ```
 
-#### Final artifacts
+#### Final artifacts (local release candidate)
 
 | Artifact | Bytes | MiB | SHA-256 |
 |---|---|---|---|
-| `release\GW-Reforged-Tool-1.1.0-x64.exe` (NSIS installer) | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\GW-Reforged-Tool-1.1.0-portable.exe` (portable, ProductName `GW Reforged Tool Portable`) | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\win-unpacked\GW Reforged Tool.exe` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\win-unpacked\resources\app.asar` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\win-unpacked\resources\bridge\refbridge.dll` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\GW-Reforged-Tool-1.1.0-x64.exe.blockmap` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\latest.json` (update manifest) | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\SHA256SUMS.txt` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\GW-Reforged-Tool-1.1.0-x64.exe` (NSIS installer) | 127.315.089 | 121,42 | `5B58B960BB7FE335B896B8E7D3B9D7A933803E00CB6D77A0792D7EE93EDEC16A` |
+| `release\GW-Reforged-Tool-1.1.0-portable.exe` (portable, ProductName `GW Reforged Tool Portable`) | 114.602.633 | 109,29 | `013407DBFC0592BF5A9B77704B7BBCF175440FE974184D21C196F6A3AF1ABDC4` |
+| `release\win-unpacked\GW Reforged Tool.exe` | 251.013.120 | 239,38 | `190E0FE53EAC25FA32B95B67A0616DCA380C1C3697EBE1C4152B26497CAB7BE9` |
+| `release\win-unpacked\resources\app.asar` | 41.816.860 | 39,88 | `911CCF111AF92CBB6F75D998D0FBEDC4960A4A783E4F2B79C43097678DA4C424` |
+| `release\win-unpacked\resources\bridge\refbridge.dll` | 600.064 | 0,57 | `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8` |
+| `release\GW-Reforged-Tool-1.1.0-x64.exe.blockmap` | 134.317 | 0,13 | `9F29BF4737CD9752EA7258C19B2909C02E2EC69135B1E9A0EB0713AD36E1F85B` |
+| `release\latest.json` (update manifest) | 1.797 | 0,00 | `EAA0949907DCEE28D20F2BA7547789003B46AC9ABE5356322D7D9CB3405FF52B` |
+| `release\SHA256SUMS.txt` | 383 | 0,00 | `D4BED59FC320D55C9E9DDCD89E72609CEDB0A69AC7D7668DC4BA31BD2F394FCD` |
+
+(`release\builder-debug.yml` is transient metadata, not a deliverable; 7.468 B, SHA-256
+`E0B6C96C68E8F3732F34930C725E069E3E82F9F3C30CB234FC4C10644786E878`.)
 
 #### Packaged bridge files (`release/win-unpacked/resources/bridge/`)
 
+All five files are byte-identical to `native/dist/win-x86/*`; **no `gwca.dll`** (only `refbridge_gwca.dll`).
+
 | Packaged file | Bytes | MiB | PE machine | SHA-256 |
 |---|---|---|---|---|
-| `refbridge.dll` | 600.064 | 0,57 | `0x014c` (x86) | `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8` |
-| `refbridge-injector.exe` | 118.272 | 0,11 | `0x014c` (x86) | `D55C122B562A4C4BB1BC47BA8060FC5798EB99C13DD13F94507F49D99BA25992` (expected unchanged) |
-| `refbridge-mock.exe` | 530.432 | 0,51 | `0x8664` (x64) | `9CBD1642DBF0C3205091A53F152E2CEC9EF6A698560C25F0DD0D5D09941BD5DE` (expected unchanged) |
-| `refbridge_gwca.dll` | 535.054 | 0,51 | `0x014c` (x86) | `791FE6A66430161B8E24B0038F0BBA74CDC421885467F35E16D4B915CA5F967C` (expected unchanged) |
-| `README.txt` | 561 | 0,00 | - (text) | `FE9BA7A3C47A5FDE909E1C022693AAF2F355A7C81C7074F5838AF8B71BCA7516` (expected unchanged) |
+| `refbridge.dll` (serde_json 1.0.157) | 600.064 | 0,57 | `0x014c` (x86) | `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8` |
+| `refbridge-injector.exe` | 118.272 | 0,11 | `0x014c` (x86) | `D55C122B562A4C4BB1BC47BA8060FC5798EB99C13DD13F94507F49D99BA25992` |
+| `refbridge-mock.exe` | 530.432 | 0,51 | `0x8664` (x64) | `9CBD1642DBF0C3205091A53F152E2CEC9EF6A698560C25F0DD0D5D09941BD5DE` |
+| `refbridge_gwca.dll` | 535.054 | 0,51 | `0x014c` (x86) | `791FE6A66430161B8E24B0038F0BBA74CDC421885467F35E16D4B915CA5F967C` |
+| `README.txt` | 561 | 0,00 | - (text) | `FE9BA7A3C47A5FDE909E1C022693AAF2F355A7C81C7074F5838AF8B71BCA7516` |
 
 #### latest.json
 
-Version `1.1.0`, size TODO (Phase 4), SHA-256 TODO (Phase 4), `publishedAt` TODO (Phase 4), base URL
-`https://github.com/FreakItOut/GW-Reforged-Tool/releases/download/v1.1.0/`.
+Version `1.1.0`, 1.797 B, SHA-256 `EAA0949907DCEE28D20F2BA7547789003B46AC9ABE5356322D7D9CB3405FF52B`,
+`publishedAt` `2026-12-29T17:03:26.580Z`, base URL
+`https://github.com/FreakItOut/GW-Reforged-Tool/releases/download/v1.1.0/`. German ASCII notes (no
+non-ASCII characters, verified):
 
-Draft notes are generated from `CHANGELOG.md` by `scripts/release-notes.mjs` (section `## [1.1.0] - 2026-12-29`).
+```
+v1.1.0
+- Erststart-Sprachautomatik: nicht-deutsche Windows-Systeme starten auf Englisch (GW_REFORGED_UI_LOCALE als Override)
+- Auto-Updater-Komfort: 24h-Hintergrundcheck, Tray-Hinweis 'Update verfuegbar' -> Einstellungen/Updates, Option 'Update beim Beenden automatisch installieren'
+- Focus-HUD-Steuerung: Deckkraft 30-100 %, Click-through, Position/Groesse merken und zuruecksetzen (Multi-Monitor-sicher)
+- Handels-Trends: 7-Tage-Sparklines (Min/Max/Median/Delta/Spanne) fuer Watchlist-Kurse; CSV-Export der Trade-Historie (UTF-8 BOM)
+- Schriftgroesse 85-130 %; Barrierefreiheit (Status-Formen statt nur Farbe, role=group, Tastenkuerzel-Uebersicht)
+- GWToolbox-Signatur-/Hash-Pruefung (PE32/x86 + Authenticode-Status + SHA-256, rein informativ)
+- Inventarbewertung im Kompass nach Haendlerkursen (nur Items mit Kurs, 'X von Y bewertet')
+- 'Problem melden'-Button (redigiertes Diagnose-ZIP + Zusammenfassung in der Zwischenablage, keine Telemetrie)
+- Erste-Schritte-Check im Onboarding; Lazy-Loading der Views; lokalisierte Backend-Fehlermeldungen (DE/EN)
+- Bridge-DLL mit serde_json 1.0.157 (Rust-Audit-Advisories behoben)
+- Enthaelt alle Aenderungen aus v1.0.0
+```
+
+Installer `127.315.089` B / `5B58B960…EC16A`, portable `114.602.633` B / `013407DB…ABDC4`.
+The release workflow generates its notes from the `## [1.1.0]` section of `CHANGELOG.md` via
+`scripts/release-notes.mjs`.
 
 #### Screenshots
 
-DE/EN release screenshots will be regenerated by QA into `docs/screenshots/v1.1.0/de/` and
-`docs/screenshots/v1.1.0/en/` (10 files each): TODO (Phase 4) sizes/confirmation.
-`docs/screenshots/v1.0.0/` remains as history.
+QA regenerated the 20 release screenshots (10 per language) into `docs/screenshots/v1.1.0/de/` and
+`docs/screenshots/v1.1.0/en/`:
+01-dashboard-dark-1440x900 (470.983 / 467.529 B), 02-mods-dark-1440x900 (256.085 / 254.614 B),
+03-trade-feed-dark-1440x900 (196.198 / 192.300 B), 04-trade-alerts-dark-1440x900 (215.662 / 214.023 B),
+05-builds-editor-dark-1440x900 (250.572 / 246.622 B), 06-events-dark-1440x900 (382.713 / 376.958 B),
+07-wiki-dark-1440x900 (210.147 / 205.762 B), 08-settings-dark-1440x900 (226.181 / 215.942 B),
+09-dashboard-light-1440x900 (485.613 / 481.908 B), 10-kompass-bridge-dark-1440x900 (277.409 / 269.355 B).
+`docs/screenshots/v1.0.0/` remains untouched as history.
 
 #### Smoke test results (portable exe) + Start Menu guard
 
-TODO (Phase 4): isolated `GW_REFORGED_USER_DATA`, `GW_REFORGED_DISABLE_EXTERNAL=1`, `GW_REFORGED_NO_HUD=1`;
-expect `Starting GW Reforged Tool 1.1.0`, `Windows AppUserModelId: de.freakitout.gwreforgedtool.portable (packaged=true, portable=true)`, `Startup complete`, 0 ERROR; graceful quit; guard: installed `GW Reforged Tool.lnk` unchanged (stable AUMID), `GW Reforged Tool Portable.lnk` removed after quit, no `Electron.lnk`.
+Environment: isolated `GW_REFORGED_USER_DATA`
+`C:\Users\FreakItOut\AppData\Local\Temp\opencode\gwref-v110-release-smoke-20261229170351`,
+`GW_REFORGED_DISABLE_EXTERNAL=1`, `GW_REFORGED_NO_HUD=1`, `GW_REFORGED_UI_LOCALE=de`. No `Gw.exe` or
+GWToolbox was launched or touched; only processes whose command line contained the isolated `userData`
+path (or the spawned launcher PID / its temp extraction directory) were examined and stopped.
+
+`logs\app.log`:
+```
+2026-12-29T17:03:58.101Z [INFO] Starting GW Reforged Tool 1.1.0 (win32, Electron 45.8.2)
+2026-12-29T17:03:58.102Z [INFO] Windows AppUserModelId: de.freakitout.gwreforgedtool.portable (packaged=true, portable=true)
+2026-12-29T17:03:58.104Z [INFO] No config.json found; created default configuration
+2026-12-29T17:03:58.290Z [INFO] Startup complete (userData: C:\Users\FreakItOut\AppData\Local\Temp\opencode\gwref-v110-release-smoke-20261229170351)
+2026-12-29T17:04:03.901Z [INFO] Update check complete: up to date (1.1.0 >= 1.0.0)
+```
+`HasStart110=true`, `HasPortableAumid=true`, `HasStartupComplete=true`, **`ERROR_LINES=0`**
+(WARN lines: 0).
+
+Guard states (`GW Reforged Tool.lnk` / `GW Reforged Tool Portable.lnk` / `Electron.lnk`):
+
+| Time | `GW Reforged Tool.lnk` | `GW Reforged Tool Portable.lnk` | `Electron.lnk` |
+|---|---|---|---|
+| before | `%LOCALAPPDATA%\Programs\GW Reforged Tool\GW Reforged Tool.exe`, AUMID `de.freakitout.gwreforgedtool` | absent | absent |
+| during (10 s) | unchanged (same target/AUMID, mtime unchanged) | `%TEMP%\3O9lge6Jn37K4eHLNMIhF7smcOl\GW Reforged Tool Portable.exe`, AUMID `.portable`, target == running exe: true | absent |
+| after graceful quit | unchanged (same target/AUMID, mtime unchanged) | **removed** | absent |
+
+- Launch: launcher PID 28092, extracted main `GW Reforged Tool Portable.exe` PID 16724.
+- **Graceful quit:** `taskkill /PID 16724` (no `/F`) → main process ended **by itself after 1.1 s**
+  (`will-quit`/`shutdown` cleanup ran). No force kill needed.
+- Cleanup: `leftovers=0`, `UD_EXISTS=false`, `EXTRACT_LEFT=0`.
+- **Guard result: PASS** (installed shortcut unchanged, portable shortcut removed after graceful quit,
+  no `Electron.lnk`).
+
+#### Release workflow and publication note
+
+Publishing is tag-driven via `.github/workflows/release.yml`: a `v*` tag push (or manual dispatch with
+`dry_run=false`) runs `npm ci`, tests, `npm run build`, both electron-builder targets, full
+`verify-package.mjs`, regenerates `latest.json` from `CHANGELOG.md`, writes `SHA256SUMS.txt`, attests
+build provenance and creates the GitHub release with its own freshly built/attested assets. Therefore
+**the hashes/sizes above describe the locally verified release candidate**; the CI-published release's
+actual asset sizes/hashes may differ and will be recorded after publication. The `v1.1.0` tag and
+release are **not yet created**; publication awaits the user's OK.
 
 #### Caveats
 
-- TODO (Phase 4) - unsigned binaries (SmartScreen); ping `n/v`; encoded names as „(Name nicht lesbar)“; full-package updates only (no delta); 8 npm dev-only audit findings remain open; QA final E2E rerun pending.
+- **Unsigned binaries:** no code signing - SmartScreen warns on first run; updater enforces SHA-256
+  integrity via `latest.json`.
+- **Ping unavailable** (`n/v`); encoded names shown as „(Name nicht lesbar)“; GWToolbox verification is
+  informational only; inventory valuation matches EN/catalog names + a few German aliases; updates are
+  full-package downloads (no delta/blockmap patching).
+- **Versioning:** 1.0.0 installs can update to 1.1.0 via the built-in updater once published; installs
+  from the 1.2.x line still need one manual install.
+- **QA final E2E:** PASS (12 flows / 120 steps, 120/0/0, 374.9 s).
+- **NSIS installer** was built and verified on disk but not installed in this run.
+- **npm audit:** production dependencies 0 vulnerabilities; full audit reports 8 dev-only tooling
+  findings (non-blocking).
+- **Publication (commander/user):** tag `v1.1.0` and GitHub release via the release workflow after the
+  user's OK.

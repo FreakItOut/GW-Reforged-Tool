@@ -25,16 +25,16 @@ Jede Ansicht in beiden Sprachen (`docs/screenshots/v1.1.0/de/` und `docs/screens
 
 | Ansicht | Deutsch (Pfad / Größe) | English (Pfad / Größe) |
 |---|---|---|
-| Übersicht (dunkel) | `docs/screenshots/v1.1.0/de/01-dashboard-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/01-dashboard-dark-1440x900.png` — TODO (Phase 4) |
-| Mods | `docs/screenshots/v1.1.0/de/02-mods-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/02-mods-dark-1440x900.png` — TODO (Phase 4) |
-| Handel (Feed) | `docs/screenshots/v1.1.0/de/03-trade-feed-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/03-trade-feed-dark-1440x900.png` — TODO (Phase 4) |
-| Handel (Alerts) | `docs/screenshots/v1.1.0/de/04-trade-alerts-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/04-trade-alerts-dark-1440x900.png` — TODO (Phase 4) |
-| Builds (Editor) | `docs/screenshots/v1.1.0/de/05-builds-editor-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/05-builds-editor-dark-1440x900.png` — TODO (Phase 4) |
-| Ereignisse | `docs/screenshots/v1.1.0/de/06-events-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/06-events-dark-1440x900.png` — TODO (Phase 4) |
-| Wissen (Wiki) | `docs/screenshots/v1.1.0/de/07-wiki-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/07-wiki-dark-1440x900.png` — TODO (Phase 4) |
-| Einstellungen | `docs/screenshots/v1.1.0/de/08-settings-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/08-settings-dark-1440x900.png` — TODO (Phase 4) |
-| Übersicht (hell) | `docs/screenshots/v1.1.0/de/09-dashboard-light-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/09-dashboard-light-1440x900.png` — TODO (Phase 4) |
-| Kompass (ReforgedBridge) | `docs/screenshots/v1.1.0/de/10-kompass-bridge-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/10-kompass-bridge-dark-1440x900.png` — TODO (Phase 4) |
+| Übersicht (dunkel) | `docs/screenshots/v1.1.0/de/01-dashboard-dark-1440x900.png` — 470.983 B | `docs/screenshots/v1.1.0/en/01-dashboard-dark-1440x900.png` — 467.529 B |
+| Mods | `docs/screenshots/v1.1.0/de/02-mods-dark-1440x900.png` — 256.085 B | `docs/screenshots/v1.1.0/en/02-mods-dark-1440x900.png` — 254.614 B |
+| Handel (Feed) | `docs/screenshots/v1.1.0/de/03-trade-feed-dark-1440x900.png` — 196.198 B | `docs/screenshots/v1.1.0/en/03-trade-feed-dark-1440x900.png` — 192.300 B |
+| Handel (Alerts) | `docs/screenshots/v1.1.0/de/04-trade-alerts-dark-1440x900.png` — 215.662 B | `docs/screenshots/v1.1.0/en/04-trade-alerts-dark-1440x900.png` — 214.023 B |
+| Builds (Editor) | `docs/screenshots/v1.1.0/de/05-builds-editor-dark-1440x900.png` — 250.572 B | `docs/screenshots/v1.1.0/en/05-builds-editor-dark-1440x900.png` — 246.622 B |
+| Ereignisse | `docs/screenshots/v1.1.0/de/06-events-dark-1440x900.png` — 382.713 B | `docs/screenshots/v1.1.0/en/06-events-dark-1440x900.png` — 376.958 B |
+| Wissen (Wiki) | `docs/screenshots/v1.1.0/de/07-wiki-dark-1440x900.png` — 210.147 B | `docs/screenshots/v1.1.0/en/07-wiki-dark-1440x900.png` — 205.762 B |
+| Einstellungen | `docs/screenshots/v1.1.0/de/08-settings-dark-1440x900.png` — 226.181 B | `docs/screenshots/v1.1.0/en/08-settings-dark-1440x900.png` — 215.942 B |
+| Übersicht (hell) | `docs/screenshots/v1.1.0/de/09-dashboard-light-1440x900.png` — 485.613 B | `docs/screenshots/v1.1.0/en/09-dashboard-light-1440x900.png` — 481.908 B |
+| Kompass (ReforgedBridge) | `docs/screenshots/v1.1.0/de/10-kompass-bridge-dark-1440x900.png` — 277.409 B | `docs/screenshots/v1.1.0/en/10-kompass-bridge-dark-1440x900.png` — 269.355 B |
 
 Die Sprache wechselst du direkt in der linken Sidebar (Dropdown **Deutsch / English**). Weitere echte Electron-Aufnahmen liegen in [`docs/screenshots/electron/`](docs/screenshots/electron/) (Haupt-App), [`docs/screenshots/electron-bridge/`](docs/screenshots/electron-bridge/) (Eigene API mit Mock-Bridge) und [`docs/screenshots/electron-v11/`](docs/screenshots/electron-v11/) (Updates-Screens); Design-Entwürfe in [`docs/screenshots/ui/`](docs/screenshots/ui/), [`docs/screenshots/ui-bridge/`](docs/screenshots/ui-bridge/) und [`docs/screenshots/ui-v11/`](docs/screenshots/ui-v11/).
 
@@ -170,17 +170,17 @@ Fertige Windows-x64-Builds liegen in [`release/`](release/) (unsigniert – Smar
 
 | Artefakt | Beschreibung | Größe | SHA-256 |
 |---|---|---|---|
-| `release\GW-Reforged-Tool-1.1.0-x64.exe` | NSIS-Installer (benutzerbezogen, Installationsordner wählbar, Desktop-/Startmenü-Verknüpfung) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\GW-Reforged-Tool-1.1.0-portable.exe` | Portable-Version (eigene Produktkennung `GW Reforged Tool Portable`, entpackt sich beim Start nach `%TEMP%`) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\win-unpacked\` | Entpackte App (`GW Reforged Tool.exe` mit normalem ProductName, `app.asar`, `resources\bridge\` mit `refbridge.dll` 600.064 B, Injector, Mock, `refbridge_gwca.dll`, `README.txt`) | TODO (Phase 4) | TODO (Phase 4) |
-| `release\latest.json` | Update-Manifest v1.1.0 | TODO (Phase 4) | TODO (Phase 4) |
-| `release\SHA256SUMS.txt` | Prüfsummen der Release-Assets (`<hex>  <dateiname>`) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\GW-Reforged-Tool-1.1.0-x64.exe` | NSIS-Installer (benutzerbezogen, Installationsordner wählbar, Desktop-/Startmenü-Verknüpfung) | 127.315.089 B (121,42 MiB) | `5B58B960BB7FE335B896B8E7D3B9D7A933803E00CB6D77A0792D7EE93EDEC16A` |
+| `release\GW-Reforged-Tool-1.1.0-portable.exe` | Portable-Version (eigene Produktkennung `GW Reforged Tool Portable`, entpackt sich beim Start nach `%TEMP%`) | 114.602.633 B (109,29 MiB) | `013407DBFC0592BF5A9B77704B7BBCF175440FE974184D21C196F6A3AF1ABDC4` |
+| `release\win-unpacked\` | Entpackte App (`GW Reforged Tool.exe` mit normalem ProductName, 239,38 MiB, SHA-256 `190E0FE53EAC25FA32B95B67A0616DCA380C1C3697EBE1C4152B26497CAB7BE9`; `app.asar` 39,88 MiB; `resources\bridge\` mit `refbridge.dll` 600.064 B, Injector, Mock, `refbridge_gwca.dll`, `README.txt`) | – | `app.asar`: `911CCF111AF92CBB6F75D998D0FBEDC4960A4A783E4F2B79C43097678DA4C424` · `refbridge.dll`: `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8` · `refbridge_gwca.dll`: `791FE6A66430161B8E24B0038F0BBA74CDC421885467F35E16D4B915CA5F967C` |
+| `release\latest.json` | Update-Manifest v1.1.0 | 1.797 B (0,00 MiB) | `EAA0949907DCEE28D20F2BA7547789003B46AC9ABE5356322D7D9CB3405FF52B` |
+| `release\SHA256SUMS.txt` | Prüfsummen der 4 Release-Assets (`<hex>  <dateiname>`) | 383 B (0,00 MiB) | `D4BED59FC320D55C9E9DDCD89E72609CEDB0A69AC7D7668DC4BA31BD2F394FCD` |
 
 **Auto-Update / Release:** [`release/latest.json`](release/latest.json) beschreibt Version, Notes und SHA-256 von Installer und Portable (`node scripts/make-update-manifest.mjs` erzeugt es). Veröffentlichung: GitHub-Release mit Tag `v1.1.0` (Repo `FreakItOut/GW-Reforged-Tool`) und Upload von Installer, Portable, Blockmap (optional), `latest.json` und `SHA256SUMS.txt`. Das Standard-Repo ist in den Einstellungen konfigurierbar (alternativ eine eigene Manifest-URL). Ohne veröffentlichtes Release/Manifest zeigt der Updater einen klaren Fehler. Unsigned → SmartScreen-Warnung; die Integrität sichert der SHA-256-Abgleich.
 
 **Release-Automatisierung & Prüfsummen:** Releases werden durch `.github/workflows/release.yml` gebaut/verpackt/verifiziert/attestiert und veröffentlicht (Dry-Run per `gh workflow run release.yml -f dry_run=true`; erfolgreicher Dry-Run 28.12.2026, Run 52552576639); zu jedem Release gehören `SHA256SUMS.txt` (`<hex>  <dateiname>`) und `latest.json`. Prüfung z. B. mit `Get-FileHash <datei> -Algorithm SHA256` oder `sha256sum -c SHA256SUMS.txt`. Der v1.0.0-Release wurde vor Einführung des Workflows manuell gebaut und veröffentlicht; v1.1.0 ist der erste Release über den Workflow.
 
-Verifikation (`node scripts/verify-package.mjs`): TODO (Phase 4). Zwischenstand Native-DLL: `native/dist/win-x86/refbridge.dll` 600.064 B, SHA-256 `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8` (erwartet unverändert; alle 5 Bridge-Dateien = `native/dist/win-x86`). Weitere Details und Verifikationslogs stehen in [`docs/DEVOPS.md`](docs/DEVOPS.md).
+Verifikation (`node scripts/verify-package.mjs`): **21 passed, 0 failed, 0 warnings** (inkl. `resources/bridge/*` byte-identisch zu `native/dist/win-x86` + PE-Architektur x86/x64, `refbridge.dll` = `87468C90…C1393D8` und `latest.json`-Hashes); `out/main/index.js` enthält `.portable`, `.dev`, den Resolver und die Portable-Shortcut-Cleanup-Logik, das Renderer-Bundle enthält `sidebar-language`, `nav.language` und die neuen v1.1.0-Marker (`hud:setOptions`, `trade:priceHistory`, `trade:exportCsv`, `font-scale`, `gwtoolbox-verification`, `inventory-valuation`, `report-issue-button`, `updates-install-on-quit`, `onboarding-checklist`); Typecheck Exit 0, `npm test` **76 Dateien / 1196 Tests** (davon `tests/unit` 51/939, `tests/ui` 25/257), `npm run build` Exit 0. **Hinweis:** Diese Tabelle/Verifikation gilt für den lokalen Release-Candidate (`out/` vom 29.12.2026 16:08 UTC). Der Tag-getriebene Release-Workflow baut beim Veröffentlichen erneut (`npm ci`, Tests, Build, Packaging, Attestation) – die veröffentlichten Asset-Größen/Hashes können daher vom lokalen RC abweichen und werden nach der Veröffentlichung separat dokumentiert. Weitere Details und Verifikationslogs stehen in [`docs/DEVOPS.md`](docs/DEVOPS.md).
 
 **Voraussetzungen:** Windows 10/11 x64; Guild Wars Reforged (z. B. unter `E:\GUILD WARS\Gw.exe`; wird automatisch erkannt oder in der App gewählt).
 
@@ -247,8 +247,8 @@ Datenverzeichnis (Standard `%APPDATA%\GW Reforged Tool`): `config.json` (+`.bak`
 ## Getestet / Qualität
 
 - **Vitest:** 76 Dateien / 1196 Tests (voll; davon `tests/unit` 51 Dateien / 939 Tests und `tests/ui` 25 Dateien / 257 Tests), **Rust:** 63 Tests (CI, native job), Typecheck (Node + Web) Exit 0 und Produktions-Build grün (v1.1.0).
-- **Electron-E2E-Abnahme:** **12 Flows / 120 Schritte grün**, 0 failed, 374,8 s (QA, 28.12.2026, auf dem Improvement-Build); `--smoke`-Teilmenge: 50 Schritte in 79,5 s, 0 failed. Der finale E2E-Lauf gegen den getaggten v1.1.0-Build folgt; falls die Zahl abweicht, wird sie nachgetragen.
-- **Packaging (v1.1.0):** TODO (Phase 4) – Messwerte und Hashes in [`docs/DEVOPS.md`](docs/DEVOPS.md).
+- **Electron-E2E-Abnahme:** **12 Flows / 120 Tests grün** – 120 passed, 0 failed, 0 skipped in 374,9 s (QA, 28.12.2026/29.12.2026, gegen den finalen v1.1.0-Build, App-Version 1.1.0 verifiziert, `startMenuGuard` 0 Verstöße, dev-only `Electron.lnk` aufgeräumt, `releaseShots` 20/20, 10 DE/EN-Paare unterschiedlich). `--smoke`-Teilmenge: 50 Schritte in 79,5 s, 0 failed. Details in `docs/qa/last-run.json` (`generatedAt` `2026-12-29T16:53:37.137Z`).
+- **Packaging (v1.1.0, lokaler Release-Candidate):** `verify-package.mjs` **21 passed, 0 failed, 0 warnings**; isolierter Portable-Smoke-Test + Startmenü-Guard **grün** (`Starting GW Reforged Tool 1.1.0`, `.portable`-App-ID im Log, `Startup complete`, 0 ERROR; installierte `GW Reforged Tool.lnk` unverändert, temporäre `GW Reforged Tool Portable.lnk` nach graceful Quit nach 1,1 s entfernt, kein `Electron.lnk`; `leftovers=0`). Alle Messwerte und Hashes in [`docs/DEVOPS.md`](docs/DEVOPS.md). Der Tag-getriebene Release-Workflow (`.github/workflows/release.yml`) baut und attestiert beim Veröffentlichen eigene frische Assets – die Tabelle unten beschreibt den lokal geprüften Release-Candidate, nicht die CI-gebauten Hashes.
 - **CI:** SHA-gepinnte Actions, Node- und Rust-Job, `npm audit --omit=dev --audit-level=high` (0 Vulnerabilities) und Rust-Advisory-Scan ohne Ignores; Release-Workflow mit Dry-Run (erfolgreich verifiziert).
 - Netzwerkabhängige Live-Prüfungen während der Entwicklung: Kamadan/Ascalon WS + History, `/trader_quotes` (230/230 Items), Guild-Wars-Wiki-Suche.
 
