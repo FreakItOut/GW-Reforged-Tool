@@ -79,6 +79,21 @@ Each item: [ ] passed, note date + result.
 - [ ] Diagnostics-Karte in „Daten & Sicherung“ zeigt 9 Checks (`game-install`, `game-executable`, `encryption`, `trade-kamadan`, `trade-ascalon`, `refbridge`, `mods-state`, `config-writable`, `autostart`).
 - **Lagspikes:** Uhrzeit merken, `%LOCALAPPDATA%\GW Reforged Tool\bridge\bridge.log` prüfen (60-s-Bilanz, Slow-Cycle-Zeilen). Bild-Freeze mit `Gw.exe`-CPU-Einbruch bei normalem Netz-Ping → Spiele-SSD prüfen (siehe README-Abschnitt „Bei Lagspikes / Diagnose“).
 
+### v1.1.0-Funktionen / v1.1.0 features
+
+- [ ] **Erststart-Sprache / First-run language:** mit leerem `GW_REFORGED_USER_DATA` startet die App auf Deutsch bei deutscher Windows-Sprache, sonst auf Englisch; `GW_REFORGED_UI_LOCALE=de|en` überschreibt; bestehende `config.json` behält ihre Sprache.
+- [ ] **Schriftgröße / Font scale:** Einstellungen → Darstellung 85 %, 100 %, 130 % – UI skaliert sofort, Wert bleibt nach Neustart erhalten, Clamping außerhalb 85–130 %.
+- [ ] **HUD-Steuerung / HUD options:** Opazität 30–100 %, Click-through an/aus, HUD verschieben/größer ziehen, Position gemerkt nach Neustart, „Position zurücksetzen“ zentriert auf Primärbildschirm; nach Monitor-Wechsel bleibt das HUD sichtbar (Multi-Monitor-Klemmen).
+- **Handel:** 7-Tage-Trend-Sparklines (Min/Max/Median/Δ/Spanne) für Watchlist-Kurse erscheinen nach erfolgreichem frischem Kursabruf; CSV-Export öffnet Speichern-Dialog und schreibt UTF-8-BOM-Datei mit Header `timestamp,channel,sender,message,id`.
+- [ ] **Inventarbewertung / Inventory valuation:** Kompass-Inventarkarte zeigt Bewertung nach Händlerkursen inkl. „X von Y bewertet“; Items ohne Kurs werden nicht falsch bewertet.
+- [ ] **GWToolbox-Verifikation:** Mods-Karte zeigt PE32/x86-Status, Authenticode-Status und SHA-256 von `GWToolbox.exe`; ungesicherte/ungültige Signatur blockiert den Start nicht.
+- [ ] **Auto-Minimize:** Hauptfenster minimiert sich nur beim eigenen Spielstart (`starting → running`), nicht bei extern gestartetem Spiel; HUD bleibt unberührt; kein Auto-Restore.
+- [ ] **Updater-Komfort:** Tray-Hinweis „Update verfügbar: vX.Y.Z“ öffnet Einstellungen → Updates; Option „Update beim Beenden automatisch installieren“ installiert ein heruntergeladenes Update beim Beenden (nur wenn `downloaded` + `canInstall`); 24-h-Hintergrundcheck aktiv.
+- [ ] **Barrierefreiheit:** Statusanzeigen mit Form/Text, nicht nur Farbe; Tastenkürzel-Übersicht in den Einstellungen öffnen.
+- [ ] **„Problem melden“:** Button erzeugt redigiertes Diagnose-ZIP und kopiert eine Zusammenfassung in die Zwischenablage; es wird nichts über das Netz gesendet.
+- [ ] **Onboarding:** Erste-Schritte-Checkliste wird bei frischem Profil angezeigt und kann abgehakt/abgeschlossen werden.
+- [ ] **Lokalisierte Backend-Fehler:** Bei englischer UI-Sprache erscheinen bekannte Backend-Fehler englisch, bei Deutsch lokalisiert (Originaltext als Detail erhalten).
+
 ### Update / Installation / Deinstallation
 - [ ] Auto-Update von der Vorversion: Update wird gefunden, heruntergeladen, SHA-256 geprüft, Installation startet App neu. Sowohl Installer- als auch Portable-Runtime.
 - [ ] Nach Installation: Startmenü-/Desktop-Verknüpfung zeigt auf die installierte `GW Reforged Tool.exe`, Taskleisten-Symbol ist das REFORGED-Icon (nicht das Electron-Atom).

@@ -5,13 +5,15 @@ SHA-256, and lets the user install/restart. Default source: GitHub Releases of a
 optional custom `latest.json` manifest URL. Signed installers/code signing remain out of scope (unsigned
 binaries → SmartScreen warning on first run of each new version); integrity is enforced via SHA-256.
 
-> **Version reset (1.0.0 line, first public release v1.0.0):** the 1.0.0 line is a fresh start after
-> the 1.2 line. Because `1.0.x` sorts **below** `1.2.7`, the in-app updater cannot downgrade an existing
-> 1.2.7 install (it only offers newer versions). **One manual install of 1.0.x is required** for those
-> installs; afterwards automatic updates work normally. The first public release is **v1.0.0**, which
-> also equals the version number of an earlier internal 1.0.0 pre-release iteration: an existing old
-> 1.0.0 install (same version number) cannot auto-update to the public v1.0.0 either - it needs one
-> manual installation; future 1.0.x releases (e.g. 1.0.1) then update normally via `latest.json`.
+> **Version reset (1.0.0 line, current public release v1.1.0):** the 1.0.0 line is a fresh start after
+> the 1.2 line. Because `1.0.x`/`1.1.x` sort **below** `1.2.7`, the in-app updater cannot downgrade an
+> existing 1.2.7 install (it only offers newer versions). **One manual install of 1.0.x/1.1.x is required**
+> for those installs; afterwards automatic updates work normally. The first public release was **v1.0.0**
+> (which also equals the version number of an earlier internal 1.0.0 pre-release iteration: an existing old
+> 1.0.0 install cannot auto-update to the public v1.0.0 either - it needs one manual installation).
+> **v1.1.0** is published through `.github/workflows/release.yml` (tag `v*`, dry run by default via manual
+> dispatch); 1.0.0 installs can update to 1.1.0 normally (`1.1.0` > `1.0.0`) once the GitHub release is
+> published.
 
 ## 1. Config (`AppConfig.update`, new — defaults)
 
@@ -215,3 +217,10 @@ injected runtime info says so; else `'installer'` if `app.isPackaged`; else `'de
   whose SHA-256 is verified against `latest.json`. There is no delta/blockmap patching. The
   `*.blockmap` file is emitted by electron-builder for tooling/metadata and is included in
   `SHA256SUMS.txt`, but the updater never uses it to patch files.
+- **v1.1.0** is the first release produced by `.github/workflows/release.yml` (triggered by a `v*` tag
+  push or manually with `dry_run=false`). The workflow builds installer + portable, runs the full
+  `verify-package.mjs`, generates `latest.json` and `SHA256SUMS.txt`, attests build provenance and
+  publishes the release assets.
+- **v1.1.0 comfort features:** automatic background check repeats every 24 h while the app runs; tray
+  hint „Update verfügbar: vX.Y.Z“ navigates to Settings → Updates; `update.installOnQuit` (default
+  false) installs a downloaded, verified update on quit.

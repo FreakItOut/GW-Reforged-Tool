@@ -7,11 +7,11 @@
 
 # GW Reforged Tool
 
-**Der moderne Companion für Guild Wars Reforged (v1.0.0)** – Launcher, Mod-Manager, Live-Handel mit Alerts, saisonale Ereignisse, Build-Bibliothek mit echten Guild-Wars-Template-Codes, **eigene injizierte Live-API (ReforgedBridge)**, Fokus-HUD, GWToolbox-Plugin-Verwaltung, **Sprachauswahl direkt in der linken Sidebar (Deutsch/English)** und **Auto-Updater** in einer eigenständigen Desktop-App.
+**Der moderne Companion für Guild Wars Reforged (v1.1.0)** – Launcher, Mod-Manager, Live-Handel mit Alerts, saisonale Ereignisse, Build-Bibliothek mit echten Guild-Wars-Template-Codes, **eigene injizierte Live-API (ReforgedBridge)**, Fokus-HUD, GWToolbox-Plugin-Verwaltung, **Sprachauswahl direkt in der linken Sidebar (Deutsch/English)** und **Auto-Updater** in einer eigenständigen Desktop-App.
 
-> **Aktuelle Version: v1.0.0 – erste öffentliche Veröffentlichung.** Diese Version enthält alle Änderungen und Fixes der internen Vorab-Iterationen **1.0.1** und **1.0.2**, die **nie veröffentlicht** wurden. Die Live-API ist ausschließlich unsere eigene **ReforgedBridge** (`api.mode`: ReforgedBridge / Aus); die frühere optionale Fremd-API ist vollständig entfernt und ihre Funktionen wurden in eigener Implementierung neu umgesetzt. Außerdem neu: **Sprachauswahl (Deutsch / English) direkt in der linken Sidebar**, Diagnose-Paket-Export, Charakter-Auto-Login mit gemerkten Namen, Spielordner-Wechsel-Erkennung fürs Mod-Loadout, „(Name nicht lesbar)“-Platzhalter für unlesbare Namen, ehrliche Ping-Anzeige „n/v“, GWToolbox-Plugin-Verwaltung inkl. WorldCompletion-Preset, Händler-Preisalarme, Auto-Minimize und Systemcheck. Skill-Katalog, Build-Template-Codec und Event-Kalender sind eigene Daten/Implementierung dieses Projekts (siehe [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md)).
+> **Aktuelle Version: v1.1.0 – Funktions- und Komfort-Update.** v1.1.0 erweitert v1.0.0 um 24+ Verbesserungen (siehe **Neu in v1.1.0**): Erststart-Sprachautomatik, Auto-Updater-Komfort, Focus-HUD-Steuerung, Handels-Trends und CSV-Export, Schriftgröße, GWToolbox-Signaturprüfung, Inventarbewertung, Barrierefreiheit, „Problem melden“-Button, Erste-Schritte-Check, Lazy-Loading der Views, lokalisierte Backend-Fehlermeldungen sowie die Bridge-DLL mit `serde_json 1.0.157` (Audit-Advisories behoben). Die Live-API ist ausschließlich unsere eigene **ReforgedBridge** (`api.mode`: ReforgedBridge / Aus). Skill-Katalog, Build-Template-Codec und Event-Kalender sind eigene Daten/Implementierung dieses Projekts (siehe [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md)).
 >
-> **Wichtig für Bestandsinstallationen:** `1.0.0` liegt semantisch **unter** der früheren `1.2.x`-Serie, daher kann der integrierte Updater eine solche Installation nicht „herunterdaten“ – dafür ist **einmalig eine manuelle Installation** nötig. Auch bereits installierte ältere `1.0.0`-Vorabstände können sich nicht automatisch auf diese `1.0.0` aktualisieren (gleiche Versionsnummer) – ebenfalls einmalig manuell installieren; danach funktionieren Updates innerhalb der 1.0.x-Serie über `latest.json` normal. Details in [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md).
+> **Wichtig für Bestandsinstallationen:** `1.0.x` liegt semantisch **unter** der früheren `1.2.x`-Serie, daher kann der integrierte Updater eine 1.2.x-Installation nicht „herunterdaten“ – dafür ist **einmalig eine manuelle Installation** nötig. Von **1.0.0 auf 1.1.0** ist ein normales Update möglich (`1.1.0` > `1.0.0`), sobald das GitHub-Release veröffentlicht ist; Details in [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md).
 
 Inspiriert von *FreakItOuts GW2 Tool* (deutschsprachige, dunkle, funktionstiefe Desktop-Oberfläche, 500+ Tests) – aber **ohne Multi-Account-Verwaltung**, dafür mit eigenem, zeitgemäßem Designsystem („Obsidian & Aurum“), Deutsch/Englisch (umschaltbar direkt in der Sidebar), Hell/Dunkel und fünf Akzentthemen. Die Live-Daten kommen ausschließlich über unsere eigene x86-Bridge **ReforgedBridge** (Rust + GWCA, eigenes REST/WebSocket-Protokoll).
 
@@ -21,24 +21,42 @@ Inspiriert von *FreakItOuts GW2 Tool* (deutschsprachige, dunkle, funktionstiefe 
 
 ### Screenshots (Deutsch / English)
 
-Jede Ansicht in beiden Sprachen (`docs/screenshots/v1.0.0/de/` und `docs/screenshots/v1.0.0/en/`, jeweils 10 identische Dateinamen):
+Jede Ansicht in beiden Sprachen (`docs/screenshots/v1.1.0/de/` und `docs/screenshots/v1.1.0/en/`, jeweils 10 identische Dateinamen; die v1.0.0-Aufnahmen bleiben als Historie unter `docs/screenshots/v1.0.0/`):
 
 | Ansicht | Deutsch (Pfad / Größe) | English (Pfad / Größe) |
 |---|---|---|
-| Übersicht (dunkel) | `docs/screenshots/v1.0.0/de/01-dashboard-dark-1440x900.png` — 470.935 B | `docs/screenshots/v1.0.0/en/01-dashboard-dark-1440x900.png` — 467.601 B |
-| Mods | `docs/screenshots/v1.0.0/de/02-mods-dark-1440x900.png` — 256.457 B | `docs/screenshots/v1.0.0/en/02-mods-dark-1440x900.png` — 255.152 B |
-| Handel (Feed) | `docs/screenshots/v1.0.0/de/03-trade-feed-dark-1440x900.png` — 191.162 B | `docs/screenshots/v1.0.0/en/03-trade-feed-dark-1440x900.png` — 181.176 B |
-| Handel (Alerts) | `docs/screenshots/v1.0.0/de/04-trade-alerts-dark-1440x900.png` — 218.177 B | `docs/screenshots/v1.0.0/en/04-trade-alerts-dark-1440x900.png` — 219.079 B |
-| Builds (Editor) | `docs/screenshots/v1.0.0/de/05-builds-editor-dark-1440x900.png` — 250.992 B | `docs/screenshots/v1.0.0/en/05-builds-editor-dark-1440x900.png` — 247.171 B |
-| Ereignisse | `docs/screenshots/v1.0.0/de/06-events-dark-1440x900.png` — 383.613 B | `docs/screenshots/v1.0.0/en/06-events-dark-1440x900.png` — 378.040 B |
-| Wissen (Wiki) | `docs/screenshots/v1.0.0/de/07-wiki-dark-1440x900.png` — 210.479 B | `docs/screenshots/v1.0.0/en/07-wiki-dark-1440x900.png` — 206.132 B |
-| Einstellungen | `docs/screenshots/v1.0.0/de/08-settings-dark-1440x900.png` — 217.415 B | `docs/screenshots/v1.0.0/en/08-settings-dark-1440x900.png` — 209.455 B |
-| Übersicht (hell) | `docs/screenshots/v1.0.0/de/09-dashboard-light-1440x900.png` — 486.105 B | `docs/screenshots/v1.0.0/en/09-dashboard-light-1440x900.png` — 481.917 B |
-| Kompass (ReforgedBridge) | `docs/screenshots/v1.0.0/de/10-kompass-bridge-dark-1440x900.png` — 276.694 B | `docs/screenshots/v1.0.0/en/10-kompass-bridge-dark-1440x900.png` — 260.867 B |
+| Übersicht (dunkel) | `docs/screenshots/v1.1.0/de/01-dashboard-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/01-dashboard-dark-1440x900.png` — TODO (Phase 4) |
+| Mods | `docs/screenshots/v1.1.0/de/02-mods-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/02-mods-dark-1440x900.png` — TODO (Phase 4) |
+| Handel (Feed) | `docs/screenshots/v1.1.0/de/03-trade-feed-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/03-trade-feed-dark-1440x900.png` — TODO (Phase 4) |
+| Handel (Alerts) | `docs/screenshots/v1.1.0/de/04-trade-alerts-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/04-trade-alerts-dark-1440x900.png` — TODO (Phase 4) |
+| Builds (Editor) | `docs/screenshots/v1.1.0/de/05-builds-editor-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/05-builds-editor-dark-1440x900.png` — TODO (Phase 4) |
+| Ereignisse | `docs/screenshots/v1.1.0/de/06-events-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/06-events-dark-1440x900.png` — TODO (Phase 4) |
+| Wissen (Wiki) | `docs/screenshots/v1.1.0/de/07-wiki-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/07-wiki-dark-1440x900.png` — TODO (Phase 4) |
+| Einstellungen | `docs/screenshots/v1.1.0/de/08-settings-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/08-settings-dark-1440x900.png` — TODO (Phase 4) |
+| Übersicht (hell) | `docs/screenshots/v1.1.0/de/09-dashboard-light-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/09-dashboard-light-1440x900.png` — TODO (Phase 4) |
+| Kompass (ReforgedBridge) | `docs/screenshots/v1.1.0/de/10-kompass-bridge-dark-1440x900.png` — TODO (Phase 4) | `docs/screenshots/v1.1.0/en/10-kompass-bridge-dark-1440x900.png` — TODO (Phase 4) |
 
 Die Sprache wechselst du direkt in der linken Sidebar (Dropdown **Deutsch / English**). Weitere echte Electron-Aufnahmen liegen in [`docs/screenshots/electron/`](docs/screenshots/electron/) (Haupt-App), [`docs/screenshots/electron-bridge/`](docs/screenshots/electron-bridge/) (Eigene API mit Mock-Bridge) und [`docs/screenshots/electron-v11/`](docs/screenshots/electron-v11/) (Updates-Screens); Design-Entwürfe in [`docs/screenshots/ui/`](docs/screenshots/ui/), [`docs/screenshots/ui-bridge/`](docs/screenshots/ui-bridge/) und [`docs/screenshots/ui-v11/`](docs/screenshots/ui-v11/).
 
 ---
+
+## Neu in v1.1.0 (Funktions- und Komfort-Update)
+
+- **Erststart-Sprachautomatik:** Ein frisches Profil (noch keine `config.json`) startet auf Deutsch, wenn die Windows-Anzeigesprache deutsch ist, sonst auf Englisch; bestehende Konfigurationen behalten ihre gespeicherte Sprache. Override per `GW_REFORGED_UI_LOCALE=de|en`.
+- **Auto-Updater-Komfort:** Hintergrundprüfung wiederholt sich alle 24 h solange die App läuft; der Tray zeigt „Update verfügbar: vX.Y.Z“ (EN „Update available: vX.Y.Z“) und springt beim Klick direkt zu Einstellungen → Updates; neue Option **„Update beim Beenden automatisch installieren“** (`update.installOnQuit`, Standard aus – installiert einen heruntergeladenen, geprüften Update beim Beenden).
+- **Focus-HUD-Steuerung:** Opazität 30–100 % (`window.hudOpacity`), Click-through (`window.hudClickThrough`), Position/Größe merken (`window.hudBounds`) und zurücksetzen – Multi-Monitor-sicher (wird immer in einen verbundenen Bildschirm geklemmt). RPCs `hud:getOptions`, `hud:setOptions`, `hud:resetPosition`.
+- **Handels-Trends:** 7-Tage-Preisverlauf pro Händler-Item (`price-history.jsonl`, `trade:priceHistory`, max. ein Sample pro 15 min, 14 Tage Aufbewahrung) mit Min/Max/Median/Δ/Spanne-Sparklines für Watchlist-Kurse.
+- **CSV-Export der Trade-Historie:** `trade:exportCsv` mit nativem Speichern-Dialog – UTF-8 mit BOM, RFC-4180-Quoting, Spalten `timestamp,channel,sender,message,id`.
+- **Schriftgröße 85–130 %** (`theme.fontScale`, Einstellungen → Darstellung).
+- **GWToolbox-Signatur-/Hash-Prüfung:** PE32/x86-Prüfung, Authenticode-Status und SHA-256 von `GWToolbox.exe` in der Mods-Karte – rein informativ, blockiert nie den Start.
+- **Inventarbewertung im Kompass:** bewertet Inventar-Items anhand der aktuellen Händlerkurse (nur Items mit bekanntem Kurs; „X von Y bewertet“).
+- **Barrierefreiheit:** Status-Formen statt nur Farbe, `role=group` auf gruppierten Steuerelementen, Tastenkürzel-Übersicht in den Einstellungen.
+- **„Problem melden“-Button:** erzeugt das redigierte Diagnose-ZIP und kopiert eine Zusammenfassung in die Zwischenablage – es werden keine Telemetrie-Daten gesendet.
+- **Erste-Schritte-Check im Onboarding** (Spiel erkennen, Mods, Live-API usw.).
+- **Lazy-Loading der Views:** Code-Splitting für schnelleren Start.
+- **Lokalisierte Backend-Fehlermeldungen** (DE/EN); der englische Originaltext bleibt als Detail erhalten.
+- **Bridge-DLL mit `serde_json 1.0.157`:** `RUSTSEC-2026-0649/-0650/-0659` behoben, die `rustsec/audit-check`-Ignores wurden entfernt. Neue `refbridge.dll`: 600.064 B, SHA-256 `87468c907e5a2dc5bb9a9e047e26eb80676d6ed5ca4494186d3dac579c1393d8`.
+- **CI & Release:** SHA-gepinnte GitHub Actions, separater Rust-Job in der CI, Produktions-`npm audit`-Gate + vollständiger Audit-Report, Rust-Advisory-Scan ohne Ignores, Dependabot (npm/Cargo/Actions), Release-Automatisierung (`.github/workflows/release.yml`, Dry-Run, `SHA256SUMS.txt`, Build-Provenance-Attestations), Repo-Hygiene (`CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, Templates, Discussions, Badges) und Beta-/Test-Kanal über die bestehende `feedUrl` (Hinweis: Updates bleiben vollständige Paket-Downloads mit SHA-256-Prüfung, keine Delta-/Blockmap-Patches).
 
 ## Neu in v1.0.0 (erste öffentliche Veröffentlichung)
 
@@ -90,6 +108,7 @@ Hero mit Start/Stopp, Session-Timer und Preset-Auswahl, aktives Saisonereignis (
 - **„Loadout anwenden“** ist die einzige Aktion, die den Spielordner schreibt: mit Schreibtest, synchronem Prozess-Check, Single-Flight-Queue, eigentümerbewussten Original-Backups (`mods/originals`) und atomarem Stage+Rollback; Snapshot-Backups (letzte 20) mit Restore-Funktion.
 - **Spielordner-Änderung** wird erkannt (`game-dir-changed`, `needsApply`) mit Ein-Klick-Neu-Anwenden; Originale werden pro Ordner geführt, Restores aus fremdem Ordner abgelehnt.
 - **GWToolbox++-Plugins**: Liste, Toggle und World-Completion-Preset direkt aus der Mods-Karte (siehe v1.0.0 oben).
+- **GWToolbox++-Verifikation (v1.1.0):** Die Mods-Karte zeigt PE32/x86-Prüfung, Authenticode-Status und SHA-256 von `GWToolbox.exe` – rein informativ, blockiert nie den Start.
 - Konflikt- und Sicherheitshinweise in der UI; der Spielordner wird niemals ohne ausdrückliche Aktion verändert.
 
 ### Handel (Kamadan & Ascalon)
@@ -98,6 +117,8 @@ Hero mit Start/Stopp, Session-Timer und Preset-Auswahl, aktives Saisonereignis (
 - **Trade-Alerts**: Enthält/Regex, Kanal-/Richtungsfilter, Aktionen Desktop-Benachrichtigung, Ton (Renderer-Chime), Discord-Webhook (nur `discord.com`/`discordapp.com`-Webhooks, seriell + Rate-Limit). **Alerts feuern ausschließlich für neue Live-Nachrichten**, nie für History/Reconnect-Backfill; Live-`r`-Retracts entfernen zurückgezogene Nachrichten.
 - **Händlerkurse** von `kamadan.gwtoolbox.com/trader_quotes` mit deutschen/englischen Itemnamen (230 Schlüssel), Gruppen (Materialien/Runen/Farben), Watchlist-Pins, Cache-Fallback und Backoff.
 - **Händler-Preisalarme** (max. 100) auf Kurszeilen: Richtung above/below, Schwelle, Aktionen Desktop/Ton/Discord; edge-triggered nur bei frischen Live-Kursen, mit In-App-Toast, Treffer-Karte, Notification-Center-Eintrag und Discord-Webhook.
+- **Handels-Trends (v1.1.0):** 7-Tage-Preisverlauf pro Watchlist-Item mit Min/Max/Median/Δ/Spanne-Sparklines (`price-history.jsonl`, `trade:priceHistory`).
+- **CSV-Export der Trade-Historie (v1.1.0):** `trade:exportCsv`, UTF-8 mit BOM, Spalten `timestamp,channel,sender,message,id`.
 
 ### Ereignisse
 14 saisonale Guild-Wars-Events mit 19:00-UTC-Grenzen (u. a. Wintersday, Canthan New Year, Dragon Festival, Halloween), korrektem per-Event-Rollover (auch „kein aktives Event“-Lücken), Countdowns, Wiki-Links und Benachrichtigung zum Event-Start (konfigurierbare Vorlaufzeit, persistiertes Ledger). Deutsche Beschreibungen im DE-Modus, englische Originaltexte im EN-Modus. Kalender und Beschreibungen sind eigene Daten/Implementierung des Projekts.
@@ -119,12 +140,14 @@ Hero mit Start/Stopp, Session-Timer und Preset-Auswahl, aktives Saisonereignis (
 ### Kompass (eigene Live-API)
 - Live-Ansicht mit Stufe-1-/Stufe-2-Karten (siehe oben), Charakterwechsel per Neustart mit `-character <Name>`, „Build anwenden“ aus dem Build-Editor.
 - Ping-Kachel ehrlich **„n/v“ / „Nicht verfügbar“** mit Tooltip (kein sicherer Lesezugriff); Game-Thread-Hz „—“.
-- **Focus-HUD**: kompaktes, transparentes, immer im Vordergrund liegendes Fenster (`#hud`) mit Charakter, HP/Energie, Karte, Session-Timer und Alert-Ticker; Bridge-only, idempotentes Öffnen/Schließen über `hud:setOpen`, persistiert in `window.hudOpen`, `GW_REFORGED_NO_HUD=1` wird respektiert.
+- **Inventarbewertung (v1.1.0):** bewertet Inventar-Items anhand der aktuellen Händlerkurse (nur Items mit Kurs; „X von Y bewertet“).
+- **Focus-HUD**: kompaktes, transparentes, immer im Vordergrund liegendes Fenster (`#hud`) mit Charakter, HP/Energie, Karte, Session-Timer und Alert-Ticker; Bridge-only, idempotentes Öffnen/Schließen über `hud:setOpen`, persistiert in `window.hudOpen`, `GW_REFORGED_NO_HUD=1` wird respektiert. **Steuerung (v1.1.0):** Opazität 30–100 %, Click-through, Position/Größe merken und zurücksetzen (`hud:getOptions`, `hud:setOptions`, `hud:resetPosition`), multi-monitor-sicher.
 
 ### Updates (Auto-Updater, eigener Updater ohne zusätzliche npm-Abhängigkeit)
 - Prüft auf Wunsch automatisch (~5 s nach dem Start, nur packaged oder mit eigener Feed-URL) und manuell in den Einstellungen auf eine neuere Version; Quellen: **GitHub Releases** des konfigurierbaren Repos (Standard `FreakItOut/GW-Reforged-Tool`) oder eine **eigene `latest.json`-URL** (`feedUrl`).
+- **Komfort (v1.1.0):** Hintergrundprüfung wiederholt sich alle 24 h; Tray-Hinweis „Update verfügbar: vX.Y.Z“ springt zu Einstellungen → Updates; Option **„Update beim Beenden automatisch installieren“** (`update.installOnQuit`, Standard aus).
 - Zeigt Notes, Version und Download-Fortschritt, prüft den Download per **SHA-256**, und installiert/startet neu: Installer über die Setup-Datei, Portable über einen entpackten Neustart (Bestätigungsdialog, detached Helper – das Ziel steht nur in der Umgebungsvariable `GW_UPDATE_TARGET`, nie in der Kommandozeile; gestartet wird literal via .NET `ProcessStartInfo`, daher auch für Pfade mit `[`/`]`, Leerzeichen, `&` oder `%` robust).
-- **Versions-Reset-Hinweis:** Da 1.0.0 unter 1.2.x sortiert, kann der Updater eine bestehende 1.2.x-Installation nicht herunterdatieren – einmalig manuell 1.0.0 installieren, danach laufen Updates wieder normal. Auch alte interne 1.0.0-Vorabstände (gleiche Versionsnummer) benötigen einmalig eine manuelle Installation.
+- **Versions-Hinweis:** Da die 1.0/1.1-Serie unter 1.2.x sortiert, kann der Updater eine bestehende 1.2.x-Installation nicht herunterdatieren – einmalig manuell installieren, danach laufen Updates wieder normal. Bestehende 1.0.0-Installationen erhalten v1.1.0 über den eingebauten Updater (`1.1.0` > `1.0.0`).
 - **Beta-/Test-Kanal & Update-Format:** Ein Beta-/Test-Kanal ist ohne Codeänderung über die eigene `latest.json`-URL (`feedUrl`, z. B. Manifest eines Pre-Releases) möglich; leeres Feld = GitHub Releases. Updates sind immer vollständige Installer-/Portable-Downloads mit SHA-256-Prüfung – es gibt keine Delta-/Blockmap-Patches (die Blockmap wird nur als Metadatum mitgeliefert).
 - Ohne veröffentlichtes Release/Manifest erscheint eine klare Fehlermeldung (kein Crash); GitHub-Rate-Limits werden als Hinweis behandelt. Details: [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md).
 
@@ -132,8 +155,11 @@ Hero mit Start/Stopp, Session-Timer und Preset-Auswahl, aktives Saisonereignis (
 Guild-Wars-Wiki-Suche über die MediaWiki-API (nur im Main-Prozess, 10 s Timeout, HTML-Säuberung) plus kuratierte Schnellzugriffe (Wiki, PvX, GWToolbox, GWCA, Reforged News).
 
 ### Einstellungen, Shell & Qualität
-- Darstellung (Dunkel/Hell/System, 5 Akzente: Dervish/Mesmer/Assassin/Ritualist/Elementalist, Dichte, Sprache DE/EN – Sprachauswahl auch direkt in der linken Sidebar), Benachrichtigungen inkl. Ruhezeiten und Discord-Webhook (Secret), Autostart, **Eigene API**, **Updates (Auto-Check, Repo/Feed-URL, manueller Check, Status)**, **System** (Auto-Minimize, Systemcheck, Diagnose-Paket), Daten & Sicherung (Backup-Export/-Import **ohne Secrets**, Log-Viewer, Diagnose inkl. `refbridge`), Über/ Credits.
-- Sidebar mit Live-Status, Titlebar-Overlay, Command-Palette (`Strg+K`), Notification-Center, Toasts, Tray, Onboarding, Single-Instance, Barrierefreiheit (Fokus, ARIA, reduzierte Bewegung).
+- Darstellung (Dunkel/Hell/System, 5 Akzente: Dervish/Mesmer/Assassin/Ritualist/Elementalist, Dichte, **Schriftgröße 85–130 %**, Sprache DE/EN – Sprachauswahl auch direkt in der linken Sidebar), Benachrichtigungen inkl. Ruhezeiten und Discord-Webhook (Secret), Autostart, **Eigene API**, **Updates (Auto-Check, Repo/Feed-URL, manueller Check, Status, Update beim Beenden automatisch installieren)**, **System** (Auto-Minimize, Systemcheck, Diagnose-Paket, „Problem melden“), Daten & Sicherung (Backup-Export/-Import **ohne Secrets**, Log-Viewer, Diagnose inkl. `refbridge`), **Tastenkürzel-Übersicht**, Über/ Credits.
+- **Erststart-Sprachautomatik (v1.1.0):** frisches Profil auf Deutsch bei deutscher Windows-Anzeigesprache, sonst Englisch (`GW_REFORGED_UI_LOCALE` als Override).
+- **Lazy-Loading der Views (v1.1.0):** Code-Splitting für schnelleren Start; lokalisierte Backend-Fehlermeldungen (DE/EN, Originaltext bleibt erhalten).
+- **„Problem melden“-Button (v1.1.0):** erzeugt das redigierte Diagnose-ZIP und kopiert eine Zusammenfassung in die Zwischenablage – keine Telemetrie.
+- Sidebar mit Live-Status, Titlebar-Overlay, Command-Palette (`Strg+K`), Notification-Center, Toasts, Tray, Onboarding inkl. Erste-Schritte-Check, Single-Instance, Barrierefreiheit (Fokus, ARIA, Status-Formen statt nur Farbe, `role=group`, reduzierte Bewegung).
 - Sicherheit: `contextIsolation`, `sandbox`, kein `nodeIntegration`, strikte CSP im Produktions-Build, IPC-Allowlists in Preload und Main, externe URLs nur `http(s)`; Update-Downloads nur über geprüfte SHA-256-Hashes.
 
 ---
@@ -144,17 +170,17 @@ Fertige Windows-x64-Builds liegen in [`release/`](release/) (unsigniert – Smar
 
 | Artefakt | Beschreibung | Größe | SHA-256 |
 |---|---|---|---|
-| `release\GW-Reforged-Tool-1.0.0-x64.exe` | NSIS-Installer (benutzerbezogen, Installationsordner wählbar, Desktop-/Startmenü-Verknüpfung) | 127.278.687 B (121,38 MiB) | `E335448184A7E09D2A34AEA6C684CA1F926E5FB70B2540DBAD27A70198BF1D90` |
-| `release\GW-Reforged-Tool-1.0.0-portable.exe` | Portable-Version (eigene Produktkennung `GW Reforged Tool Portable`, entpackt sich beim Start nach `%TEMP%`) | 114.570.424 B (109,26 MiB) | `4EDE903D18DA78955DD7197BA780B99ED35F512ACF6733F0105F2EA283331236` |
-| `release\win-unpacked\` | Entpackte App (`GW Reforged Tool.exe` mit normalem ProductName, 239,38 MiB, SHA-256 `F6A7F9B8A9F9829C5DB1B7E871E3CB9C22BCF4C8690BCA389C9A67E50C43A598`; `app.asar` 39,71 MiB; `resources\bridge\` mit `refbridge.dll` 598.528 B, Injector, Mock, `refbridge_gwca.dll`, `README.txt`) | – | `app.asar`: `8A1FB7759D79F3C8C13E29AC2836264EF9E00DEBEDE5C86F0202AEAEE9402B41` · `refbridge.dll`: `1C13C4DB4652A89A85809025758B59A80A2516E44F8224E079A0E7378351C679` · `refbridge_gwca.dll`: `791FE6A66430161B8E24B0038F0BBA74CDC421885467F35E16D4B915CA5F967C` |
-| `release\latest.json` | Update-Manifest v1.0.0 | 1.728 B | `C2304F0CC7CABDCD7060745732655FD1B85AF2249945BF2438BCB4BAF0CFA2A3` |
-| `release\SHA256SUMS.txt` | Prüfsummen der 4 Release-Assets (`<hex>  <dateiname>`) | 383 B | `5A863AD19EF4747EE9CDEF749B8B4B27800461E9090CAADDDA3CBB1C5B2EC61E` |
+| `release\GW-Reforged-Tool-1.1.0-x64.exe` | NSIS-Installer (benutzerbezogen, Installationsordner wählbar, Desktop-/Startmenü-Verknüpfung) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\GW-Reforged-Tool-1.1.0-portable.exe` | Portable-Version (eigene Produktkennung `GW Reforged Tool Portable`, entpackt sich beim Start nach `%TEMP%`) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\win-unpacked\` | Entpackte App (`GW Reforged Tool.exe` mit normalem ProductName, `app.asar`, `resources\bridge\` mit `refbridge.dll` 600.064 B, Injector, Mock, `refbridge_gwca.dll`, `README.txt`) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\latest.json` | Update-Manifest v1.1.0 | TODO (Phase 4) | TODO (Phase 4) |
+| `release\SHA256SUMS.txt` | Prüfsummen der Release-Assets (`<hex>  <dateiname>`) | TODO (Phase 4) | TODO (Phase 4) |
 
-**Auto-Update / Release:** [`release/latest.json`](release/latest.json) beschreibt Version, Notes und SHA-256 von Installer und Portable (`node scripts/make-update-manifest.mjs` erzeugt es). Veröffentlichung: GitHub-Release mit Tag `v1.0.0` (Repo `FreakItOut/GW-Reforged-Tool`) und Upload von Installer, Portable und `latest.json` (Blockmaps optional). Das Standard-Repo ist in den Einstellungen konfigurierbar (alternativ eine eigene Manifest-URL). Ohne veröffentlichtes Release/Manifest zeigt der Updater einen klaren Fehler. Unsigned → SmartScreen-Warnung; die Integrität sichert der SHA-256-Abgleich.
+**Auto-Update / Release:** [`release/latest.json`](release/latest.json) beschreibt Version, Notes und SHA-256 von Installer und Portable (`node scripts/make-update-manifest.mjs` erzeugt es). Veröffentlichung: GitHub-Release mit Tag `v1.1.0` (Repo `FreakItOut/GW-Reforged-Tool`) und Upload von Installer, Portable, Blockmap (optional), `latest.json` und `SHA256SUMS.txt`. Das Standard-Repo ist in den Einstellungen konfigurierbar (alternativ eine eigene Manifest-URL). Ohne veröffentlichtes Release/Manifest zeigt der Updater einen klaren Fehler. Unsigned → SmartScreen-Warnung; die Integrität sichert der SHA-256-Abgleich.
 
-**Release-Automatisierung & Prüfsummen:** Releases werden durch `.github/workflows/release.yml` gebaut/verpackt/verifiziert/attestiert und veröffentlicht (Dry-Run per `gh workflow run release.yml -f dry_run=true`); zu jedem Release gehören `SHA256SUMS.txt` (`<hex>  <dateiname>`) und `latest.json`. Prüfung z. B. mit `Get-FileHash <datei> -Algorithm SHA256` oder `sha256sum -c SHA256SUMS.txt`. Der aktuelle v1.0.0-Release wurde vor Einführung des Workflows manuell gebaut und veröffentlicht.
+**Release-Automatisierung & Prüfsummen:** Releases werden durch `.github/workflows/release.yml` gebaut/verpackt/verifiziert/attestiert und veröffentlicht (Dry-Run per `gh workflow run release.yml -f dry_run=true`; erfolgreicher Dry-Run 28.12.2026, Run 52552576639); zu jedem Release gehören `SHA256SUMS.txt` (`<hex>  <dateiname>`) und `latest.json`. Prüfung z. B. mit `Get-FileHash <datei> -Algorithm SHA256` oder `sha256sum -c SHA256SUMS.txt`. Der v1.0.0-Release wurde vor Einführung des Workflows manuell gebaut und veröffentlicht; v1.1.0 ist der erste Release über den Workflow.
 
-Verifikation (`node scripts/verify-package.mjs`): **21 passed, 0 failed, 0 warnings** (inkl. `resources/bridge/*` byte-identisch zu `native/dist/win-x86` + PE-Architektur x86/x64, `refbridge.dll` = `1C13C4DB…C679` und `latest.json`-Hashes); `out/main/index.js` enthält `.portable`, `.dev`, den Resolver und die Portable-Shortcut-Cleanup-Logik, das Renderer-Bundle enthält `sidebar-language` und `nav.language`; Typecheck Exit 0, `npm test` **58 Dateien / 1029 Tests** (davon `tests/unit` 44/853, `tests/ui` 14/176), `npm run build` Exit 0; Portable-Smoke-Test (isoliertes `GW_REFORGED_USER_DATA`, 28.12.2026): App startet, `Starting GW Reforged Tool 1.0.0`, `Windows AppUserModelId: de.freakitout.gwreforgedtool.portable (packaged=true, portable=true)`, `Startup complete`, 0 ERROR-Zeilen; **Startmenü-Guard PASS**: `GW Reforged Tool.lnk` blieb unverändert (installierte EXE, stabile AUMID), der temporäre `GW Reforged Tool Portable.lnk` zeigte während des Laufs auf die Temp-EXE und wurde nach sauberem Beenden (graceful, Prozess endete selbst nach 1,2 s) entfernt, kein `Electron.lnk`. Messwerte, Build-Logs und Smoke-/Guard-Details stehen in [`docs/DEVOPS.md`](docs/DEVOPS.md).
+Verifikation (`node scripts/verify-package.mjs`): TODO (Phase 4). Zwischenstand Native-DLL: `native/dist/win-x86/refbridge.dll` 600.064 B, SHA-256 `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8` (erwartet unverändert; alle 5 Bridge-Dateien = `native/dist/win-x86`). Weitere Details und Verifikationslogs stehen in [`docs/DEVOPS.md`](docs/DEVOPS.md).
 
 **Voraussetzungen:** Windows 10/11 x64; Guild Wars Reforged (z. B. unter `E:\GUILD WARS\Gw.exe`; wird automatisch erkannt oder in der App gewählt).
 
@@ -168,7 +194,7 @@ npm run dev            # Electron-App mit HMR
 npm run dev:renderer   # nur Renderer im Browser (Demo-Bridge, Vite Port 5174)
 npm run build          # Typecheck + Produktions-Build nach out/
 npm run start          # gebaute App via electron-vite preview
-npm test               # Vitest: 58 Dateien / 1029 Tests
+npm test               # Vitest: 76 Dateien / 1196 Tests
 npm run test:e2e       # echte Electron-E2E-Suite inkl. Bridge-Mock- und Updater-Flow (setzt `npm run build` voraus)
 cargo test --workspace --manifest-path native/Cargo.toml   # Rust-Tests der Bridge (Protokoll, Collector/Parser, GWCA-Helfer, Injector, Mock)
 node scripts/build-bridge.mjs   # baut refbridge.dll + Injector (x86) + Mock → native/dist/win-x86/
@@ -179,7 +205,7 @@ node scripts/make-update-manifest.mjs   # release/latest.json aus den Artefakten
 npm run icons          # resources/icon.* reproduzierbar erzeugen
 ```
 
-Nützliche Umgebungsvariablen (v. a. für Tests): `GW_REFORGED_USER_DATA` (eigenes Datenverzeichnis), `GW_REFORGED_DISABLE_EXTERNAL=1` (keine externe `Gw.exe`-Überwachung), `GW_REFORGED_NO_HUD=1` (HUD deaktiviert), `GW_REFORGED_GWTOOLBOX_PROFILE` (GWToolbox-Profilordner).
+Nützliche Umgebungsvariablen (v. a. für Tests): `GW_REFORGED_USER_DATA` (eigenes Datenverzeichnis), `GW_REFORGED_DISABLE_EXTERNAL=1` (keine externe `Gw.exe`-Überwachung), `GW_REFORGED_NO_HUD=1` (HUD deaktiviert), `GW_REFORGED_GWTOOLBOX_PROFILE` (GWToolbox-Profilordner), `GW_REFORGED_UI_LOCALE=de|en` (Sprache beim Erststart).
 
 ### Projektstruktur
 
@@ -220,9 +246,10 @@ Datenverzeichnis (Standard `%APPDATA%\GW Reforged Tool`): `config.json` (+`.bak`
 
 ## Getestet / Qualität
 
-- **Vitest:** 58 Dateien / 1029 Tests (voll; davon `tests/unit` 44 Dateien / 853 Tests und `tests/ui` 14 Dateien / 176 Tests; inkl. `postinstall-script.test.ts` nach dem CI-Fix), **Rust:** 63 Tests (unverändert; nicht erneut ausgeführt), Typecheck (Node + Web) Exit 0 und Produktions-Build grün (v1.0.0).
-- **Electron-E2E-Abnahme:** **12 Flows / 110 Tests grün** (QA, 28.12.2026, 360,3 s, finaler v1.0.0-Build, App-Version 1.0.0 verifiziert, Sidebar-Sprachwechsel getestet, `startMenuGuard` 0 Verstöße, dev-only `Electron.lnk` aufgeräumt).
-- **Packaging (v1.0.0):** `verify-package.mjs` **21/21 grün**; isolierter Portable-Smoke-Test + Startmenü-Guard **grün** (`Starting GW Reforged Tool 1.0.0`, `.portable`-App-ID im Log, `Startup complete`, 0 ERROR; installierte Verknüpfung unverändert, temporäre Portable-Verknüpfung nach graceful Quit entfernt) – Messwerte und Hashes in [`docs/DEVOPS.md`](docs/DEVOPS.md).
+- **Vitest:** 76 Dateien / 1196 Tests (voll; davon `tests/unit` 51 Dateien / 939 Tests und `tests/ui` 25 Dateien / 257 Tests), **Rust:** 63 Tests (CI, native job), Typecheck (Node + Web) Exit 0 und Produktions-Build grün (v1.1.0).
+- **Electron-E2E-Abnahme:** **12 Flows / 120 Schritte grün**, 0 failed, 374,8 s (QA, 28.12.2026, auf dem Improvement-Build); `--smoke`-Teilmenge: 50 Schritte in 79,5 s, 0 failed. Der finale E2E-Lauf gegen den getaggten v1.1.0-Build folgt; falls die Zahl abweicht, wird sie nachgetragen.
+- **Packaging (v1.1.0):** TODO (Phase 4) – Messwerte und Hashes in [`docs/DEVOPS.md`](docs/DEVOPS.md).
+- **CI:** SHA-gepinnte Actions, Node- und Rust-Job, `npm audit --omit=dev --audit-level=high` (0 Vulnerabilities) und Rust-Advisory-Scan ohne Ignores; Release-Workflow mit Dry-Run (erfolgreich verifiziert).
 - Netzwerkabhängige Live-Prüfungen während der Entwicklung: Kamadan/Ascalon WS + History, `/trader_quotes` (230/230 Items), Guild-Wars-Wiki-Suche.
 
 ## Bekannte Einschränkungen
@@ -236,11 +263,14 @@ Datenverzeichnis (Standard `%APPDATA%\GW Reforged Tool`): `config.json` (+`.bak`
 - **Tastaturlayout-Schutz:** Vor jedem Spielstart wird das aktive Layout gemerkt und dem Spiel-Fenster bis zu 180 s lang `WM_INPUTLANGCHANGEREQUEST` gesendet, wenn Guild Wars auf en-US umschaltet (vom Nutzer bestätigt: bleibt deutsch). Wechselt das Spiel erst nach 180 s oder aus einem erhöhten Prozess heraus, kann der Schutz nicht greifen.
 - **Kein echter Spielstart im automatisierten Test**: Start/Stopp, Auto-Login, Crash-Restart, GWToolbox-Mitstart und Mod-Installationen sind durch Unit-/Integrations-/E2E-Logik- und Vertragstests abgedeckt, der `Gw.exe`-Start wurde aber nicht automatisiert gegen ein laufendes Spiel ausgeführt.
 - **GitHub-API-Rate-Limits** (HTTP 403 ohne Token) können automatische Tool-Update- und Auto-Updater-Abfragen vorübergehend verhindern; Installation ist dann erst nach Ablauf des Limits (oder mit eigener Feed-URL) möglich.
-- **Manuelle DLL-Imports** für ReShade/DSOAL (32-bit DLL selbst herunterladen und importieren); GWToolbox++-Binaries werden nur auf Existenz/Größe, nicht auf PE-Signatur geprüft.
+- **Manuelle DLL-Imports** für ReShade/DSOAL (32-bit DLL selbst herunterladen und importieren). GWToolbox++-Binaries werden bei der PE32/x86-Prüfung auf gültige Struktur geprüft; Authenticode-Signatur und SHA-256 werden nur **informativ** angezeigt und blockieren den GWToolbox++-Start nie.
 - **Mods-Sicherheitsreserve**: Backup-Snapshots speichern Ownership-Metadaten (`appliedHashes`/`modlistHash`/`ownedHashes`, `gameDir`) und eine begrenzte Hash-Historie; auch Alt-Snapshots ohne Metadaten werden fail-safe behandelt, sodass gespeicherte Originale nicht überschrieben werden. Extrem schmaler Anzeige-Randfall: ein unquoted `-password -windowed=1` in Freitext-Argumenten wird in der Validierungsanzeige nicht maskiert (das Log ist weiterhin geschützt).
-- **Deutsch/Englisch**: Backend-Fehlermeldungen/Diagnose-Details sind Englisch; die UI lokalisiert bekannte Fälle. Mod-Katalogtexte und Event-Beschreibungen sind in DE vollständig übersetzt.
+- **Deutsch/Englisch**: Die UI ist vollständig in DE und EN; Backend-Fehlermeldungen werden seit v1.1.0 lokalisiert angezeigt (der englische Originaltext bleibt als Detail erhalten). Mod-Katalogtexte und Event-Beschreibungen sind in DE vollständig übersetzt.
+- **Inventarbewertung (v1.1.0):** Bewertet nur Items mit einem passenden Händlerkurs (EN/Namenskatalog + wenige deutsche Aliase) – unbekannte deutsche Namen gelten als unbewertet und werden als „X von Y bewertet“ ausgewiesen.
+- **Auto-Updates (Delta/Blockmap):** Updates sind immer vollständige Installer-/Portable-Downloads mit SHA-256-Prüfung; es gibt keine Delta-/Blockmap-Patches (die Blockmap wird nur als Metadatum mitgeliefert). Ein Beta-/Test-Kanal ist über die eigene `latest.json`-URL (`feedUrl`) möglich.
 - **Kein Multi-Account** (bewusste Designentscheidung), keine Cloud-Synchronisation, keine Telemetrie; **Stufe 3** (UI-Automatisierung im laufenden Spiel, Chat senden) ist bewusst nicht enthalten. Einzige opt-in-UI-Aktion ist der automatische Klick auf „Spielen“ in der Charakterauswahl nach einem Charakterwechsel.
-- **Taskleisten-Symbol / Startmenü (Windows):** Die installierte App nutzt ProductName `GW Reforged Tool` und die stabile App-ID `de.freakitout.gwreforgedtool`; der Portable-Build läuft als `GW Reforged Tool Portable` mit `.portable`, Entwicklungs-/Testläufe mit `.dev` (die verwendete ID wird beim Start geloggt). Sein temporärer Startmenü-Eintrag wird beim Beenden entfernt. Wurde die Verknüpfung durch eine ältere Vorab-Version (≤ 1.0.1) beschädigt oder erscheint das Electron-Symbol: 1.0.0 neu installieren oder die Verknüpfung neu anlegen/reparieren und den Explorer neu starten.
+- **Taskleisten-Symbol / Startmenü (Windows):** Die installierte App nutzt ProductName `GW Reforged Tool` und die stabile App-ID `de.freakitout.gwreforgedtool`; der Portable-Build läuft als `GW Reforged Tool Portable` mit `.portable`, Entwicklungs-/Testläufe mit `.dev` (die verwendete ID wird beim Start geloggt). Sein temporärer Startmenü-Eintrag wird beim Beenden entfernt. Wurde die Verknüpfung durch eine ältere Vorab-Version (≤ 1.0.1) beschädigt oder erscheint das Electron-Symbol: 1.1.0 installieren oder die Verknüpfung neu anlegen/reparieren und den Explorer neu starten.
+- **GWToolbox-Signatur (v1.1.0):** Die Prüfung von `GWToolbox.exe` (PE32/x86, Authenticode-Status, SHA-256) ist rein informativ; sie ist kein Sicherheits-Gate und keine Garantie für die Vertrauenswürdigkeit der Datei.
 - **Hinweis aus der QA-Sitzung**: In der automatisierten Windows-Testsitzung setzte Electron kein `WS_EX_TOPMOST` (minimales Electron-Repro zeigte dasselbe); die HUD-Flags sind korrekt gesetzt, das Always-on-top-Verhalten sollte im normalen Desktop-Betrieb kurz gegengeprüft werden.
 
 ## Bei Lagspikes / Diagnose

@@ -1,24 +1,20 @@
 # DevOps — Build, Packaging & Release Guide
 
 Owner: `devops`. Covers build/packaging tooling, brand assets, runtime asset paths, verification
-and release procedure for **GW Reforged Tool** (`de.freakitout.gwreforgedtool`, version `1.0.0`).
+and release procedure for **GW Reforged Tool** (`de.freakitout.gwreforgedtool`, version `1.1.0`).
 
-> **Status (2026-12-28, v1.0.0 - erste oeffentliche Veroeffentlichung / Release):** the target and public
-> release is **v1.0.0**. It contains all fixes of the internal pre-release iterations **1.0.1** and
-> **1.0.2** (never published). Highlights: own Live API only (ReforgedBridge, `api.mode = 'bridge' |
-> 'off'`), sidebar language selector (DE/EN), diagnostics package export, saved character names /
-> auto-login, game-folder move handling, kept-but-unnamed items („(Name nicht lesbar)“), honest `n/v`
-> ping, GWToolbox plugin card + WorldCompletion preset, trader price alerts, auto-minimize and the
-> grouped system check, plus the Windows taskbar/Start Menu identity fix (stable AUMID for installed
-> app, `.portable` + ProductName `GW Reforged Tool Portable` + transient shortcut cleanup for the
-> portable build via `electron-builder.portable.yml`, `.dev` for dev/E2E; AUMID logged at startup as
-> `Windows AppUserModelId: <id> (packaged=<bool>, portable=<bool>)`).
-> **Version note:** `1.0.0` sorts below the earlier `1.2.x` line and equals the old internal `1.0.0`
-> pre-release, so those installs need one manual install; future 1.0.x updates work via `latest.json`.
-> See the final section **"v1.0.0 Build 2026-12-28 22:42 (AUTHORITATIVE - Release v1.0.0)"** for the
-> release build results, hashes, sizes, verification, smoke/guard results and the Auto-Update channel. The 1.0.1/1.0.2 sections above are SUPERSEDED pre-release
-> iterations kept for history.
-> All earlier builds (through the internal 1.0.2 iteration) are superseded and kept for history only.
+> **Status (2026-12-29, v1.1.0 - Funktions- und Komfort-Update):** the target release is **v1.1.0**,
+> superseding **v1.0.0**. v1.1.0 adds first-run language auto-detection, auto-updater comfort, Focus
+> HUD controls, trade trends + CSV export, font scaling, GWToolbox verification, inventory valuation,
+> accessibility improvements, the "Problem melden" button, the onboarding checklist, lazy-loaded views
+> and localized backend errors. The native bridge was rebuilt with `serde_json 1.0.157` (new
+> `refbridge.dll`: 600.064 B, SHA-256 `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8`) and the
+> Rust audit ignore entries were removed. CI now has pinned actions, a Rust job and audits without
+> ignores; `.github/workflows/e2e.yml` adds a nightly/manual E2E smoke run; release automation builds,
+> attests and publishes via `release.yml` on `v*` tags.
+> See the final section **"v1.1.0 Build TODO (Phase 4) (AUTHORITATIVE - Release v1.1.0)"** for the
+> build checklist and `TODO (Phase 4)` placeholders (final packaging/docs after QA's 1.1.0 E2E rerun).
+> All earlier builds (through 1.0.0) are superseded and kept for history only.
 
 ---
 
@@ -296,7 +292,12 @@ large binaries and has no code-signing secrets.
   to `["icon.ico", "icon.png"]` so only the two runtime icons are shipped (prevents `README.md` from
   being copied into the app's resources). The `from: resources → to: resources` path contract is
   unchanged.
-- **Not touched:** `src/**`, `tests/**`, `package.json`, `package-lock.json`, `scripts/postinstall.cjs`.
+- **Not touched (initial change log):** `src/**`, `tests/**`, `package.json`, `package-lock.json`,
+  `scripts/postinstall.cjs`.
+- **Added for the v1.0.0/v1.1.0 release tooling:** `electron-builder.portable.yml`,
+  `scripts/make-checksums.mjs`, `scripts/release-notes.mjs`, `.github/workflows/release.yml`,
+  `.github/workflows/e2e.yml`, `.github/dependabot.yml`, `CHANGELOG.md`, `SECURITY.md`,
+  `CONTRIBUTING.md`, `docs/RELEASE_CHECKLIST.md`, `README.en.md`, GitHub issue/PR templates.
 
 ---
 
@@ -3745,7 +3746,15 @@ All `uses:` pinned to full commit SHAs with version comments:
 **Security audit results / decisions:**
 - `npm audit --omit=dev --audit-level=high` (blocking): **0 vulnerabilities** in production dependencies (11 prod, 490 dev, 98 optional, 20 peer). This is the blocking gate.
 - `npm audit --audit-level=high` (non-blocking report): **8 vulnerabilities (1 high, 7 moderate)**, all in dev-only tooling: the `electron-builder` chain (`app-builder-lib`, `dmg-builder`, `electron-builder`, `electron-builder-squirrel-windows`, `@electron/universal`, `minimatch`, `semver`) and nested `tar` inside `node_modules/node-gyp/node_modules/tar` and `node_modules/app-builder-lib/node_modules/tar`. Not shipped in the application; left open for a later dependency update.
-- Rust advisory scan: `cargo-audit 0.23.0` found **3 advisories in `serde_json 1.0.150`** (pinned in `native/Cargo.lock`): `RUSTSEC-2026-0649` (RawValue from Map), `RUSTSEC-2026-0650` (RawValue stack overflow), `RUSTSEC-2026-0659` (bool map key error message); fixed in `serde_json >= 1.0.157`. The workspace does not use `RawValue` or `HashMap<bool, _>`. `native/**` is backend-owned, so devops did not modify `Cargo.lock`; the three advisories are listed in the workflow's `ignore:` input with this explanation, and Dependabot (`cargo`, `/native`) is enabled to propose the bump. `checks: write` permission was added for the action's check-run. **The shipped `refbridge.dll` still contains `serde_json 1.0.150`** - a backend bump + bridge rebuild is a follow-up.
+- Rust advisory scan: `cargo-audit 0.23.0` found **3 advisories in `serde_json 1.0.150`** (pinned in
+  `native/Cargo.lock`): `RUSTSEC-2026-0649` (RawValue from Map), `RUSTSEC-2026-0650` (RawValue stack
+  overflow), `RUSTSEC-2026-0659` (bool map key error message); fixed in `serde_json >= 1.0.157`. At the
+  time of the hardening batch, `native/**` was backend-owned and the three advisories were ignored in
+  the workflow with an explanation; `checks: write` permission was added for the action's check-run.
+  **Resolved in v1.1.0:** backend bumped `serde_json` to `1.0.157` in `native/**/Cargo.toml` +
+  `native/Cargo.lock`, rebuilt `refbridge.dll` (600.064 B, SHA-256
+  `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8`), and the ignore entries were
+  removed from `.github/workflows/ci.yml` (commit `b9e204b6`). See the final v1.1.0 section.
 - Dependabot `.github/dependabot.yml`: weekly npm (`/`), cargo (`/native`), github-actions (`/`), grouped minor+patch, open-PR limit 5 (Dependabot immediately opened PRs after the push; their CI runs are independent of `main`).
 
 **CI result for the hardening commit (`75d24f9`):**
@@ -3782,6 +3791,123 @@ Documented in `docs/UPDATE_SPEC.md` §10 and both READMEs: a beta/test channel c
 
 #### Caveats
 
-- **Open security findings:** 8 npm dev-only vulnerabilities (non-blocking report) and 3 `serde_json 1.0.150` Rust advisories (ignored in CI pending a backend bump to >= 1.0.157 and bridge rebuild).
+- **Security findings:** 8 npm dev-only vulnerabilities (non-blocking report) remain open; the 3
+  `serde_json 1.0.150` Rust advisories were resolved in v1.1.0 (`serde_json 1.0.157`, ignores removed).
 - **Flaky test in release workflow:** see dry-run note above.
 - **No new tag or release** was created by this batch; `v1.0.0` still points to `fb1480dc691c3d300e24c5d1b5c326c9cfc0abb6`.
+
+---
+
+### v1.1.0 Build TODO (Phase 4) (AUTHORITATIVE - Release v1.1.0)
+
+> **PREP DONE / FINAL BUILD PENDING QA RERUN.** Version `1.1.0` is set in `package.json` and
+> `package-lock.json` (root `version` + `packages[""].version`; no dependency changes). All measured
+> values below are `TODO (Phase 4)` until the final build/packaging/smoke run after QA's v1.1.0 E2E
+> rerun. Heading will be dated `v1.1.0 Build 2026-12-2x … (AUTHORITATIVE - Release v1.1.0)`.
+
+**What changed in v1.1.0 (Funktions- und Komfort-Update):**
+
+- **First-run language auto-detection** (`src/shared/domain/firstRunLocale.ts`): fresh profile → German for German OS display language, else English; `GW_REFORGED_UI_LOCALE=de|en` override; existing config keeps stored locale.
+- **Auto-updater comfort**: 24 h background re-check, tray hint „Update verfügbar: vX.Y.Z“ (EN „Update available: vX.Y.Z“) jumping to Settings → Updates, `update.installOnQuit` (default false).
+- **Focus HUD controls**: `window.hudOpacity` (0.3–1.0), `window.hudClickThrough`, `window.hudBounds`; RPCs `hud:getOptions`, `hud:setOptions`, `hud:resetPosition`; `src/shared/domain/hudGeometry.ts` clamps to connected displays.
+- **Trade trends**: `src/main/services/priceHistory.ts`, `price-history.jsonl`, RPC `trade:priceHistory`, 7-day Min/Max/Median/Δ/range sparklines for watchlist quotes.
+- **Trade CSV export**: `src/main/services/tradeCsvExport.ts`, RPC `trade:exportCsv` (UTF-8 BOM, RFC 4180, columns `timestamp,channel,sender,message,id`).
+- **Font scaling**: `theme.fontScale` 0.85–1.3 (`src/shared/domain/theme.ts`, `src/renderer/src/lib/fontScale.ts`).
+- **GWToolbox++ verification**: `src/main/services/gwtoolboxSignature.ts` (PE32/x86, Authenticode status, SHA-256; informational only).
+- **Inventory valuation**: `src/renderer/src/lib/valuation.ts`, values items against trader quotes, „X von Y bewertet“.
+- **Accessibility**: status shapes, `role=group`, keyboard-shortcut overview.
+- **"Problem melden" button**: redacted diagnostics ZIP + summary to clipboard (`src/renderer/src/lib/report.ts`), no telemetry.
+- **Onboarding first-steps checklist**.
+- **Lazy-loaded views**: code-split renderer views.
+- **Localized backend error messages** (DE/EN, original text kept).
+- **Native bridge**: `serde_json` bumped `1.0.150` → `1.0.157` in `native/**/Cargo.toml` + `native/Cargo.lock`; rebuilt `refbridge.dll` **600.064 B**, SHA-256 **`87468c907e5a2dc5bb9a9e047e26eb80676d6ed5ca4494186d3dac579c1393d8`**; other 4 bridge files unchanged. The 3 `rustsec/audit-check` ignores (`RUSTSEC-2026-0649/-0650/-0659`) were removed from `.github/workflows/ci.yml` (commit `b9e204b6`); CI Rust audit passes without ignores once `native/**` is on `main`.
+- **CI / release**: `.github/workflows/ci.yml` (pinned SHAs, Node + Rust jobs, `npm audit --omit=dev` gate, report-only full audit, Rust advisory scan without ignores); `.github/workflows/release.yml` (tag `v*` / manual dry-run); `.github/workflows/e2e.yml` (nightly + manual E2E smoke); `.github/dependabot.yml`; `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/RELEASE_CHECKLIST.md`, issue/PR templates; `README.en.md` + language switcher.
+
+**Consumed `out/`** (Phase 4 fresh `npm run build`):
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `out/main/index.js` | TODO (Phase 4) | TODO (Phase 4) |
+| `out/preload/index.js` | TODO (Phase 4) | TODO (Phase 4) |
+| `out/renderer/index.html` | TODO (Phase 4) | TODO (Phase 4) |
+| `out/renderer/assets/index-*.js` (name: TODO (Phase 4)) | TODO (Phase 4) | TODO (Phase 4) |
+| `out/renderer/assets/index-*.css` (name: TODO (Phase 4)) | TODO (Phase 4) | TODO (Phase 4) |
+
+**Native dist / tests (Phase 4):**
+
+| Item | Bytes / Value | SHA-256 / Result |
+|---|---|---|
+| `native/dist/win-x86/refbridge.dll` | 600.064 B | `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8` |
+| `cargo test --manifest-path native/Cargo.toml` | 63 tests (backend report) | TODO (Phase 4) CI result |
+| `npm run typecheck` | TODO (Phase 4) | TODO (Phase 4) |
+| `npm test` | 76 files / 1196 tests (unit 51/939, UI 25/257) | TODO (Phase 4) |
+| QA final E2E (1.1.0 build) | 12 flows / 120 steps (previous run 374.8 s) | TODO (Phase 4) rerun |
+
+#### Commands and results (Phase 4 plan)
+
+| # | Command | Exit | Result |
+|---|---|---|---|
+| 1 | `npm run typecheck` | TODO (Phase 4) | TODO (Phase 4) |
+| 2 | `npm test` (+ unit/ui) | TODO (Phase 4) | TODO (Phase 4) |
+| 3 | `npm run build` | TODO (Phase 4) | TODO (Phase 4) |
+| 4 | `npx electron-builder --win nsis --x64 --publish never` | TODO (Phase 4) | TODO (Phase 4) |
+| 5 | `npx electron-builder --win portable --x64 --config electron-builder.portable.yml --publish never` | TODO (Phase 4) | TODO (Phase 4) |
+| 6 | Move portable exe from `release-portable/` to `release/`, delete `release-portable/` | TODO (Phase 4) | TODO (Phase 4) |
+| 7 | Remove superseded 1.0.0 artifacts + old `latest.json` | TODO (Phase 4) | `release/` must contain only 1.1.0 artifacts + `win-unpacked/` + `latest.json` + `builder-debug.yml` (+ optional `SHA256SUMS.txt`) |
+| 8 | `node scripts/release-notes.mjs --version 1.1.0 --ascii-out release/latest-notes.txt --body-out release/release-body.md --release-dir release` | TODO (Phase 4) | TODO (Phase 4) |
+| 9 | `node scripts/make-update-manifest.mjs --notes-file release/latest-notes.txt` + `--check` | TODO (Phase 4) | TODO (Phase 4) (expect `[PASS] manifest OK`) |
+| 10 | `node scripts/make-checksums.mjs --out release/SHA256SUMS.txt <4 files>` | TODO (Phase 4) | TODO (Phase 4) |
+| 11 | `node scripts/verify-package.mjs` (full) | TODO (Phase 4) | TODO (Phase 4) (expect 21 passed, 0 failed, 0 warnings) |
+| 12 | Isolated portable smoke + Start Menu guard (graceful quit) | TODO (Phase 4) | TODO (Phase 4) |
+| 13 | `gh workflow run release.yml -f dry_run=true` (optional re-check) | TODO (Phase 4) | TODO (Phase 4) (previous dry-run 52552576639 success) |
+
+#### Verification output (`node scripts/verify-package.mjs`, full mode)
+
+```
+TODO (Phase 4)
+```
+
+#### Final artifacts
+
+| Artifact | Bytes | MiB | SHA-256 |
+|---|---|---|---|
+| `release\GW-Reforged-Tool-1.1.0-x64.exe` (NSIS installer) | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\GW-Reforged-Tool-1.1.0-portable.exe` (portable, ProductName `GW Reforged Tool Portable`) | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\win-unpacked\GW Reforged Tool.exe` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\win-unpacked\resources\app.asar` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\win-unpacked\resources\bridge\refbridge.dll` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\GW-Reforged-Tool-1.1.0-x64.exe.blockmap` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\latest.json` (update manifest) | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
+| `release\SHA256SUMS.txt` | TODO (Phase 4) | TODO (Phase 4) | TODO (Phase 4) |
+
+#### Packaged bridge files (`release/win-unpacked/resources/bridge/`)
+
+| Packaged file | Bytes | MiB | PE machine | SHA-256 |
+|---|---|---|---|---|
+| `refbridge.dll` | 600.064 | 0,57 | `0x014c` (x86) | `87468C907E5A2DC5BB9A9E047E26EB80676D6ED5CA4494186D3DAC579C1393D8` |
+| `refbridge-injector.exe` | 118.272 | 0,11 | `0x014c` (x86) | `D55C122B562A4C4BB1BC47BA8060FC5798EB99C13DD13F94507F49D99BA25992` (expected unchanged) |
+| `refbridge-mock.exe` | 530.432 | 0,51 | `0x8664` (x64) | `9CBD1642DBF0C3205091A53F152E2CEC9EF6A698560C25F0DD0D5D09941BD5DE` (expected unchanged) |
+| `refbridge_gwca.dll` | 535.054 | 0,51 | `0x014c` (x86) | `791FE6A66430161B8E24B0038F0BBA74CDC421885467F35E16D4B915CA5F967C` (expected unchanged) |
+| `README.txt` | 561 | 0,00 | - (text) | `FE9BA7A3C47A5FDE909E1C022693AAF2F355A7C81C7074F5838AF8B71BCA7516` (expected unchanged) |
+
+#### latest.json
+
+Version `1.1.0`, size TODO (Phase 4), SHA-256 TODO (Phase 4), `publishedAt` TODO (Phase 4), base URL
+`https://github.com/FreakItOut/GW-Reforged-Tool/releases/download/v1.1.0/`.
+
+Draft notes are generated from `CHANGELOG.md` by `scripts/release-notes.mjs` (section `## [1.1.0] - 2026-12-29`).
+
+#### Screenshots
+
+DE/EN release screenshots will be regenerated by QA into `docs/screenshots/v1.1.0/de/` and
+`docs/screenshots/v1.1.0/en/` (10 files each): TODO (Phase 4) sizes/confirmation.
+`docs/screenshots/v1.0.0/` remains as history.
+
+#### Smoke test results (portable exe) + Start Menu guard
+
+TODO (Phase 4): isolated `GW_REFORGED_USER_DATA`, `GW_REFORGED_DISABLE_EXTERNAL=1`, `GW_REFORGED_NO_HUD=1`;
+expect `Starting GW Reforged Tool 1.1.0`, `Windows AppUserModelId: de.freakitout.gwreforgedtool.portable (packaged=true, portable=true)`, `Startup complete`, 0 ERROR; graceful quit; guard: installed `GW Reforged Tool.lnk` unchanged (stable AUMID), `GW Reforged Tool Portable.lnk` removed after quit, no `Electron.lnk`.
+
+#### Caveats
+
+- TODO (Phase 4) - unsigned binaries (SmartScreen); ping `n/v`; encoded names as „(Name nicht lesbar)“; full-package updates only (no delta); 8 npm dev-only audit findings remain open; QA final E2E rerun pending.
