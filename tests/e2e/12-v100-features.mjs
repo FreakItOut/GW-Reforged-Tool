@@ -408,9 +408,17 @@ export async function run() {
         .locator('.mods-grid article.mod-card')
         .filter({ has: page.locator('.mod-name', { hasText: /^GWToolbox\+\+$/ }) })
         .first();
-      await gwtCard.waitFor({ state: 'visible', timeout: 6000 });
+      // ModsView loads mods:getState asynchronously on mount (and again on rescan) → wait generously for
+      // the card, the verification block and the badge instead of assuming they exist with the card.
+      await gwtCard.waitFor({ state: 'visible', timeout: 15000 });
+      await gwtCard.locator('.mod-verify').waitFor({ state: 'visible', timeout: 15000 });
       const badge = gwtCard.locator('[data-testid="gwtoolbox-verification"]');
-      await badge.waitFor({ state: 'visible', timeout: 8000 });
+      await badge.waitFor({ state: 'visible', timeout: 15000 });
+      await until(async () => (await badge.getAttribute('data-status')) === gwt.signatureStatus, {
+        timeout: 10000,
+        interval: 150,
+        label: `verification badge data-status equals backend signatureStatus (${gwt.signatureStatus})`,
+      });
       const status = await badge.getAttribute('data-status');
       assert.equal(status, gwt.signatureStatus, 'badge data-status must equal backend signatureStatus');
       assert.ok(allowed.includes(status), `invalid badge data-status "${status}"`);
@@ -611,6 +619,7 @@ export async function run() {
       await page.locator('#trade-tab-feed').click();
       await page.locator('#trade-panel-feed').waitFor({ state: 'visible', timeout: 5000 });
       const exportBtn = page.locator('button[data-testid="trade-export-csv"]');
+      await exportBtn.waitFor({ state: 'visible', timeout: 8000 });
       assert.equal(await exportBtn.count(), 1, 'trade-export-csv button missing');
       assert.equal((await exportBtn.innerText()).trim(), 'CSV exportieren');
       assert.equal(await exportBtn.isVisible(), true);
@@ -629,7 +638,26 @@ export async function run() {
       await page.locator('#trade-tab-quotes').click();
       await page.locator('#trade-panel-quotes').waitFor({ state: 'visible', timeout: 5000 });
       const trend = page.locator(`.quote-trend-row[data-testid="quote-trend"][data-key="${SEED_TRADER_KEY}"]`);
-      await trend.waitFor({ state: 'visible', timeout: 8000 });
+      await trend.waitFor({ state: 'visible', timeout: 10000 });
+      // The pinned trend row renders immediately with a "no history" placeholder; the sparkline + stats
+      // appear only after the async trade:priceHistory RPC resolves. On slow/loaded CI runners that can
+      // lag behind the row → wait for the sparkline itself (20 s) and for all 5 stats before asserting.
+      await page.waitForSelector(`[data-testid="quote-sparkline"][data-key="${SEED_TRADER_KEY}"]`, { state: 'visible', timeout: 20000 });
+      await until(async () => (await trend.locator('.quote-trend-stats .quote-trend-stat').count()) === 5, {
+        timeout: 10000,
+        interval: 150,
+        label: '5 trend stats rendered (Min/Max/Median/Δ 7 T./Spanne)',
+      });
+      await page.waitForFunction(
+        (key) => {
+          const row = document.querySelector(`.quote-trend-row[data-testid="quote-trend"][data-key="${key}"]`);
+          if (!row) return false;
+          const line = row.querySelector('[data-testid="quote-sparkline"] svg path.quote-sparkline-line');
+          return !!line && (line.getAttribute('d') ?? '').trim().length > 0;
+        },
+        SEED_TRADER_KEY,
+        { timeout: 10000 },
+      );
       const spark = trend.locator('[data-testid="quote-sparkline"]');
       assert.equal(await spark.count(), 1, 'quote sparkline missing on watched trend row');
       assert.ok((await spark.locator('svg path.quote-sparkline-line').count()) >= 1, 'sparkline line path missing');
@@ -734,11 +762,14 @@ export async function run() {
       snap.inventory = { bagCount: 1, itemCount: 2, bags: [{ type: 'Inventory', itemCount: 2 }] };
       snap.inventoryItems = [{ name: 'QA Unpriced Item', quantity: 2 }];
       await sendMainEvent(ctx, 'bridge:snapshot', snap);
+      // trade:quotes + bridge:snapshot are delivered asynchronously through the preload event bridge; the
+      // snapshot render (data-total) and the quote store update (data-valued) can land in separate React
+      // renders → poll the data attributes with generous timeouts instead of reading once.
       const block = page.locator('.lc-inventory [data-testid="inventory-valuation"]');
-      await block.waitFor({ state: 'visible', timeout: 6000 });
+      await block.waitFor({ state: 'visible', timeout: 10000 });
       await until(
         async () => (await block.getAttribute('data-valued')) === '0' && (await block.getAttribute('data-total')) === '2',
-        { timeout: 5000, label: 'inventory valuation empty state data-valued=0 data-total=2' },
+        { timeout: 15000, interval: 200, label: 'inventory valuation empty state data-valued=0 data-total=2' },
       );
       assert.equal((await block.locator('.inv-valuation-empty').innerText()).trim(), 'Keine Kurse für diese Items');
       assert.equal(await block.locator('.inv-valuation-total').count(), 0);
@@ -752,10 +783,13 @@ export async function run() {
         { name: null, quantity: 1 },
       ];
       await sendMainEvent(ctx, 'bridge:snapshot', snap);
+      // Poll until BOTH the new snapshot and the quotes have been applied (data-valued flips 0→3 only once the
+      // quote entries reached the store, so this single wait covers both async events).
       await until(
         async () => (await block.getAttribute('data-valued')) === '3' && (await block.getAttribute('data-total')) === '4',
-        { timeout: 5000, label: 'inventory valuation valued state data-valued=3 data-total=4' },
+        { timeout: 15000, interval: 200, label: 'inventory valuation valued state data-valued=3 data-total=4' },
       );
+      await block.locator('.inv-valuation-total').waitFor({ state: 'visible', timeout: 5000 });
       assert.equal((await block.locator('.inv-valuation-total').innerText()).trim(), '18.5k');
       assert.match((await block.locator('.inv-valuation-count').innerText()).replace(/\s+/g, ' '), /3 von 4 Items bewertet/);
       assert.match((await block.locator('.inv-valuation-note').innerText()).replace(/\s+/g, ' '), /Händlerkursen/);
@@ -861,9 +895,22 @@ export async function run() {
     const opage = onboardCtx.page;
     await waitReady(opage);
     await log.step('Onboarding checklist with seeded game path: [data-testid="onboarding-checklist"] visible, game item data-status="ok", gwtoolbox/bridge allowed statuses, dismissal persists', async () => {
-      await opage.locator('#onboarding-title').waitFor({ state: 'visible', timeout: 6000 });
+      await opage.locator('#onboarding-title').waitFor({ state: 'visible', timeout: 10000 });
       const checklist = opage.locator('[data-testid="onboarding-checklist"]');
-      await checklist.waitFor({ state: 'visible', timeout: 4000 });
+      await checklist.waitFor({ state: 'visible', timeout: 10000 });
+      // Checklist states derive from store slices (config/mods/bridge) that bootstrap asynchronously after
+      // the modal opens → wait until all 3 items exist and the seeded game item reported "ok".
+      await opage.waitForFunction(
+        () => {
+          const items = Array.from(document.querySelectorAll('[data-testid="onboarding-checklist"] [data-check]'));
+          if (items.length !== 3) return false;
+          const game = items.find((e) => e.getAttribute('data-check') === 'game');
+          const allAllowed = items.every((e) => ['ok', 'warn', 'neutral'].includes(e.getAttribute('data-status') || ''));
+          return !!game && game.getAttribute('data-status') === 'ok' && allAllowed;
+        },
+        null,
+        { timeout: 15000 },
+      );
       const items = await checklist.locator('[data-check]').evaluateAll((els) =>
         els.map((e) => ({ id: e.getAttribute('data-check'), status: e.getAttribute('data-status') })),
       );

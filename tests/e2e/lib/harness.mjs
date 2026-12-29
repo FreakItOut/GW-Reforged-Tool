@@ -141,14 +141,20 @@ function attachPage(ctx, page) {
   if (page.__gwrtAttached) return;
   page.__gwrtAttached = true;
   page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      const text = msg.text();
-      const url = safeUrl(page);
-      // External network failures (trade WS / wiki / GitHub / quotes) are recorded separately
-      // from app-level console errors; they are environment noise, not app defects.
-      if (isExternalNoise(text)) ctx.networkErrors.push({ url, text });
-      else ctx.consoleErrors.push({ url, text });
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    let sourceUrl = '';
+    try {
+      sourceUrl = msg.location?.()?.url ?? '';
+    } catch {
+      sourceUrl = '';
     }
+    const url = safeUrl(page);
+    // External network failures (trade WS / wiki / GitHub / quotes, cross-origin resource load
+    // errors such as wiki.guildwars.com 403 on a CI runner) are recorded separately from app-level
+    // console errors; they are environment noise, not app defects.
+    if (isExternalNoise(text, sourceUrl)) ctx.networkErrors.push({ url, sourceUrl, text });
+    else ctx.consoleErrors.push({ url, sourceUrl, text });
   });
   page.on('pageerror', (err) => {
     ctx.pageErrors.push({ url: safeUrl(page), text: String(err && err.stack ? err.stack : err) });
@@ -163,11 +169,53 @@ function safeUrl(page) {
   }
 }
 
-function isExternalNoise(text) {
-  return (
-    /net::ERR_|WebSocket connection|wss?:\/\/|Failed to load resource.*(gwtoolbox|wiki\.guildwars|api\.github|reshade|discord)|\/trader_quotes|trade:quotes|wiki:search/i.test(
-      text,
-    ) && !/Uncaught|TypeError|ReferenceError/.test(text)
+/**
+ * True for http(s) URLs on a non-local host. App/renderer resources are `file:`, `data:`, `blob:`
+ * or local dev hosts (`localhost`, `*.localhost`, `127.0.0.0/8`, `::1`, `0.0.0.0`) — anything else
+ * on http(s) is an external internet resource (wiki, GitHub API, trade data, CDNs).
+ */
+export function isExternalUrl(raw) {
+  if (typeof raw !== 'string' || !raw) return false;
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.localhost')) return false;
+  if (host === '::1' || host === '0.0.0.0' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return false;
+  return true;
+}
+
+// Real JS exceptions in app code always stay fatal, even if a location URL looks external.
+const JS_RUNTIME_ERROR = /\b(?:Uncaught|TypeError|ReferenceError|SyntaxError|RangeError)\b/;
+// Browser resource-load failure messages (failed request, HTTP 4xx/5xx, blocked/mixed content).
+const RESOURCE_LOAD_ERROR = /Failed to load resource|net::ERR_|Load failed|status of \d{3}\b|blocked by CORS|Mixed Content/i;
+
+/**
+ * Classify a renderer console error as external/environmental noise (vs. a fatal app error).
+ * Rules, in order:
+ *  1. Any error whose reporting location URL (`ConsoleMessage.location().url`) is an http(s) URL on a
+ *     non-local host is external — e.g. `Failed to load resource: the server responded with a status
+ *     of 403 (Forbidden)` for `https://wiki.guildwars.com/...` icons on a hosted CI runner. `file:`,
+ *     `localhost`, `127.0.0.1`/`127.x`, `::1` locations are app-local and stay fatal.
+ *  2. Resource-load failures whose message text itself contains an external http(s) URL.
+ *  3. Known external-service noise without URL text (`net::ERR_*`, `WebSocket connection`, `wss://`,
+ *     wiki/GitHub/reshade/discord resource loads, trade quote/wiki RPC noise).
+ * Uncaught/TypeError/ReferenceError/SyntaxError/RangeError never match (always fatal).
+ */
+export function isExternalNoise(text, sourceUrl = '') {
+  const t = String(text ?? '');
+  if (JS_RUNTIME_ERROR.test(t)) return false;
+  if (isExternalUrl(sourceUrl)) return true;
+  if (RESOURCE_LOAD_ERROR.test(t)) {
+    const urls = t.match(/https?:\/\/[^\s"'()<>]+/gi) ?? [];
+    if (urls.some((u) => isExternalUrl(u))) return true;
+  }
+  return /net::ERR_|WebSocket connection|wss?:\/\/|Failed to load resource.*(gwtoolbox|wiki\.guildwars|api\.github|reshade|discord)|\/trader_quotes|trade:quotes|wiki:search/i.test(
+    t,
   );
 }
 

@@ -28,10 +28,35 @@ It still runs the Start Menu cleanup/guard; the release-screenshot check is reco
 session is available (Electron window), `GW_REFORGED_DISABLE_EXTERNAL=1` / `GW_REFORGED_NO_HUD=1` are
 set by the harness per launch, and no real game/Start Menu data is required (all paths are temp dirs).
 
+CI hardening (test-only, no app assertions weakened):
+
+- **Console/page error classification** (`lib/harness.mjs` → `attachPage` / `isExternalNoise(text, sourceUrl)`,
+  applied to every Electron window of every flow): only `console` messages of type `error` are classified;
+  uncaught `pageerror` exceptions are always fatal. A console error is recorded as tolerated
+  `networkErrors` noise (never as `consoleErrors`) when it is not an `Uncaught`/`TypeError`/`ReferenceError`/
+  `SyntaxError`/`RangeError` and one of these holds:
+  1. **its location URL** (`ConsoleMessage.location().url`) is an `http(s)://` URL on a **non-local host** —
+     i.e. anything except `file:`, `data:`, `blob:`, `devtools:`, `localhost`/`*.localhost`, `127.0.0.0/8`,
+     `0.0.0.0`, `::1`. Example: `Failed to load resource: the server responded with a status of 403
+     (Forbidden)` for `https://wiki.guildwars.com/...` skill icons (HTTP 403 for hosted CI runner IPs; the app
+     falls back to icons). App/renderer errors (location `file://…/out/renderer/…` or `localhost`) stay fatal.
+  2. **a resource-load failure** (`Failed to load resource`, `net::ERR_*`, `Load failed`, `status of 4xx/5xx`,
+     `blocked by CORS`, `Mixed Content`) whose **message text contains an external `http(s)` URL**.
+  3. **known external-service noise** without a URL: `net::ERR_*`, `WebSocket connection`, `ws://`/`wss://`,
+     wiki/GitHub/reshade/discord resource loads, `/trader_quotes`, `trade:quotes`, `wiki:search`.
+  Tolerated entries are stored with `{ url, sourceUrl, text }` and counted as `networkNoise` in the final
+  "no console errors / page errors" steps (flows 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12).
+- **Async waits instead of render-order assumptions**: flow 12 waits for the trend sparkline
+  (`[data-testid="quote-sparkline"][data-key="…"]`, 20 s) plus 5 stats / non-empty SVG path after the async
+  `trade:priceHistory` RPC; polls inventory valuation `data-valued`/`data-total` (15 s) for the `trade:quotes`
+  + `bridge:snapshot` events; waits/polls the GWToolbox verification badge (`data-status` == backend
+  `signatureStatus`); polls the onboarding checklist (3 items, `game:ok`, all statuses valid). `saveScreenshot`
+  retries transient Windows screenshot file locks.
+
 Expected full-suite size: **12 flows / 120 steps** (flow distribution: 01=9, 02=9, 03=9, 04=7, 05=7,
 06=11, 07=8, 08=5, 09=8, 10=21, 11=11, 12=15).
 
-Exit code is `0` only when every executed step passed (currently 12 flows / 110 steps). The screenshot
+Exit code is `0` only when every executed step passed (currently 12 flows / 120 steps). The screenshot
 flow writes to `docs/screenshots/electron/`; flow 10 writes its bridge acceptance set to
 `docs/screenshots/electron-bridge/`; flows 10 + 11 write the v1.0 evidence set (Kompass
 char-switch/inventory/confirm dialog, Settings → Updates states) to `docs/screenshots/electron-v10/`.
@@ -92,15 +117,16 @@ or the real game install:
 ## Helpers (`lib/harness.mjs`)
 
 `launchApp`, `relaunch`, `closeApp`, `waitReady`, `dismissOnboardingIfPresent`, `navTo`,
-`settingsSection`, `rpc`, `inspectView`, `shot`, `resizeMain`, `listWindows`, `readConfig`, `readUserFile`,
-`until`, `sleep`, `createLogger`, `assert`. Everything is plain Node ESM (`.mjs`), assert-based, no extra
+`settingsSection`, `rpc`, `inspectView`, `shot`, `saveScreenshot` (screenshot with retries for transient
+Windows file locks), `resizeMain`, `listWindows`, `readConfig`, `readUserFile`, `until`, `sleep`,
+`createLogger`, `assert`, plus the console-noise filter `isExternalNoise(text, sourceUrl)` / `isExternalUrl(url)`. Everything is plain Node ESM (`.mjs`), assert-based, no extra
 dependencies. `launchApp` also isolates `GW_REFORGED_BRIDGE_DIR` and `GW_REFORGED_GWTOOLBOX_PROFILE` in the
 per-profile temp root unless a flow supplies its own env.
 
 ## Verified UI hooks (Phase B, v1.1.0 renderer)
 
 All selectors in flows 06, 07, 09, 10, 11 and 12 are aligned with the finished Phase 2 renderer and
-verified against the built app (107/107 steps green):
+verified against the built app (120/120 steps green):
 
 - **System section** (`SettingsView.tsx` `SystemSection`): auto-runs `app:systemCheck` on mount and renders
   `.system-check-group` / `.system-check-row` (`.system-check-label`, `.system-check-value`, `is-<status>`);
