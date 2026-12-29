@@ -31,40 +31,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install Electron binary
+        run: node node_modules/electron/install.js
+
       - name: Build (electron-vite)
         run: npm run build
 
-      - name: Diagnose Electron launch
-        shell: pwsh
-        run: |
-          $exe = (Resolve-Path 'node_modules\electron\dist\electron.exe').Path
-          Write-Host "Electron exe: $exe"
-          & $exe --version 2>&1
-          Write-Host "electron --version exit: $LASTEXITCODE"
-          Write-Host "SessionId: $([System.Diagnostics.Process]::GetCurrentProcess().SessionId)"
-          $ud = Join-Path $env:RUNNER_TEMP 'electron-diag-ud'
-          New-Item -ItemType Directory -Force -Path $ud | Out-Null
-          $env:GW_REFORGED_USER_DATA = $ud
-          $env:GW_REFORGED_NO_HUD = '1'
-          $env:GW_REFORGED_DISABLE_EXTERNAL = '1'
-          $out = Join-Path $env:RUNNER_TEMP 'electron-diag.out'
-          $err = Join-Path $env:RUNNER_TEMP 'electron-diag.err'
-          $p = Start-Process -FilePath $exe -ArgumentList '--inspect=0','--remote-debugging-port=0','.' -WorkingDirectory (Get-Location).Path -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
-          Start-Sleep -Seconds 10
-          Write-Host "HasExited=$($p.HasExited) ExitCode=$(if ($p.HasExited) { $p.ExitCode } else { 'n/a' })"
-          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
-          Write-Host '--- electron stdout ---'
-          Get-Content $out -ErrorAction SilentlyContinue
-          Write-Host '--- electron stderr ---'
-          Get-Content $err -ErrorAction SilentlyContinue
-          Write-Host '--- app.log ---'
-          Get-Content (Join-Path $ud 'logs\app.log') -ErrorAction SilentlyContinue
-          Remove-Item -Recurse -Force $ud -ErrorAction SilentlyContinue
-
       - name: Run E2E smoke subset
-        env:
-          DEBUG: 'pw:browser*'
-          ELECTRON_ENABLE_LOGGING: '1'
         run: node tests/e2e/run-all.mjs --smoke
 
       - name: Upload E2E results
