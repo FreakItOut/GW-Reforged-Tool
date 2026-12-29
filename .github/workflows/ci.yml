@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -94,3 +95,9 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           working-directory: native
+          # Tracked exceptions for the devops infra batch (see docs/DEVOPS.md "Release Automation &
+          # Repo Hardening"): native/Cargo.lock pins serde_json 1.0.150, which is affected by these
+          # three advisories (fixed in serde_json >= 1.0.157). The native workspace does not use
+          # RawValue or HashMap<bool, _>. native/** is backend-owned; bumping serde_json (and rebuilding
+          # refbridge.dll) is a backend follow-up; Dependabot cargo will propose the update.
+          ignore: RUSTSEC-2026-0649,RUSTSEC-2026-0650,RUSTSEC-2026-0659
