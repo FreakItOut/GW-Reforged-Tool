@@ -1,7 +1,7 @@
 {
   "name": "gw-reforged-tool",
   "productName": "GW Reforged Tool",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Moderner Companion für Guild Wars Reforged – Launcher, Mods, eigene Live-API (ReforgedBridge), Handel, Builds, Events, Wiki.",
   "main": "./out/main/index.js",
   "author": "FreakItOut",
