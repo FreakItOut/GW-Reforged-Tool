@@ -16,8 +16,8 @@ export const ELECTRON_EXE = path.join(ROOT, 'node_modules', 'electron', 'dist', 
 export const SHOT_DIR = path.join(ROOT, 'docs', 'screenshots', 'electron');
 export const BRIDGE_SHOT_DIR = path.join(ROOT, 'docs', 'screenshots', 'electron-bridge');
 export const V10_SHOT_DIR = path.join(ROOT, 'docs', 'screenshots', 'electron-v10');
-/** Curated public release screenshots (v1.0.0): <dir>/de and <dir>/en with identical filenames. */
-export const RELEASE_SHOT_DIR = path.join(ROOT, 'docs', 'screenshots', 'v1.0.0');
+/** Curated public release screenshots (v1.1.0): <dir>/de and <dir>/en with identical filenames. */
+export const RELEASE_SHOT_DIR = path.join(ROOT, 'docs', 'screenshots', 'v1.1.0');
 export const MAIN_ENTRY = path.join(ROOT, 'out', 'main', 'index.js');
 
 export const VIEWS = [
@@ -198,6 +198,7 @@ export async function relaunch(ctx, opts = {}) {
     tag: ctx.tag,
     noHud: opts.noHud ?? ctx.noHud,
     disableExternal: opts.disableExternal ?? ctx.disableExternal,
+    ...(opts.env ? { env: opts.env } : {}),
   });
 }
 
@@ -372,12 +373,35 @@ export async function inspectView(page) {
   });
 }
 
+/**
+ * Save a Playwright screenshot with retries for transient Windows file-lock errors
+ * (e.g. "UNKNOWN: unknown error, open '…png'" while antivirus/indexer briefly holds a freshly written file).
+ */
+export async function saveScreenshot(page, filePath, options = {}) {
+  await fsp.mkdir(path.dirname(filePath), { recursive: true });
+  const opts = { animations: 'disabled', ...options, path: filePath };
+  let lastErr = null;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      await page.screenshot(opts);
+      return filePath;
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      // Only retry transient file-system/write glitches; genuine Playwright errors (closed page etc.) fail fast.
+      if (!/UNKNOWN|EPERM|EBUSY|EACCES|ENOENT|EIO|open '/i.test(msg)) throw err;
+      await sleep(250 * (attempt + 1));
+    }
+  }
+  throw lastErr;
+}
+
 /** Screenshot into docs/screenshots/electron/<name>.png (or an explicit dir) (real Electron content). */
 export async function shot(page, name, dir = SHOT_DIR) {
   await fsp.mkdir(dir, { recursive: true });
   const file = path.join(dir, name.endsWith('.png') ? name : `${name}.png`);
   await sleep(350);
-  await page.screenshot({ path: file, animations: 'disabled' });
+  await saveScreenshot(page, file);
   return file;
 }
 
@@ -461,7 +485,7 @@ export function createLogger(name) {
 }
 
 /**
- * Anti-regression guard (v1.0.0 taskbar-icon hotfix, pure Node builtins, read-only):
+ * Anti-regression guard (v1.1.0 taskbar-icon hotfix, pure Node builtins, read-only):
  * Unpackaged/dev runs (electron.exe, i.e. every E2E launch) must use the `.dev` AUMID and never
  * leave a Start Menu shortcut that carries the STABLE packaged AUMID
  * (`de.freakitout.gwreforgedtool`, not `.dev`) while pointing at electron.exe.
@@ -511,7 +535,7 @@ export function inspectStartMenuForStableAumid() {
 }
 
 /**
- * v1.0.0 cleanup helper (Windows, Node builtins): remove the dev-only Start Menu shortcut
+ * v1.1.0 cleanup helper (Windows, Node builtins): remove the dev-only Start Menu shortcut
  * `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Electron.lnk` ONLY when its target is this
  * repository's `node_modules\electron\dist\electron.exe`. Unrelated Electron.lnk shortcuts from
  * other projects are left untouched.

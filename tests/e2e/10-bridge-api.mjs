@@ -1,4 +1,4 @@
-// Flow 10 — ReforgedBridge ("Eigene API", bridge-only in v1.0.0) end-to-end with the real native mock
+// Flow 10 — ReforgedBridge ("Eigene API", bridge-only in v1.1.0) end-to-end with the real native mock
 // (refbridge-mock.exe): auto-discovery, Stufe-1/2 cards, live WS updates, Settings, mode switching
 // (ReforgedBridge/Aus only), actions, screenshots, legacy-config migration.
 // Real Electron app (out/), real discovery/HTTP/WS protocol, fresh temp userData + temp bridge dir.
@@ -23,6 +23,7 @@ import {
   until,
   sleep,
   shot,
+  saveScreenshot,
   BRIDGE_SHOT_DIR,
   V10_SHOT_DIR,
   RELEASE_SHOT_DIR,
@@ -45,7 +46,7 @@ const MOCK_CHAT_LINES = [
   'Mock bridge chat stream active.',
 ];
 const DEFAULT_API = { mode: 'bridge', bridge: { enabled: true, injectOnLaunch: true, pollIntervalMs: 1000, entityRange: 1500, maxEntities: 200 } };
-// The removed provider's name must never appear in v1.0.0 code/UI; runtime-built regex for negative checks.
+// The removed provider's name must never appear in v1.1.0 code/UI; runtime-built regex for negative checks.
 const REMOVED_PROVIDER_RE = new RegExp('day' + 'break', 'i');
 // Runtime-built legacy identifiers so this test file itself has zero literal occurrences.
 const LEGACY_SERVICE_KEY = 'day' + 'break';
@@ -527,7 +528,7 @@ export async function run() {
       assert.equal((await target.locator('.nearby-target-tag').innerText()).trim(), 'Ziel');
       const targetName = (await target.locator('.nearby-name').innerText()).trim();
       assert.ok(['Charr Axe Fiend', 'Charr Hunter'].includes(targetName), `unexpected target row: ${targetName}`);
-      // v1.0.0: unnamed entity (gadget #9, name null) renders the localized „(Name nicht lesbar)“ placeholder + #id secondary chip
+      // v1.1.0: unnamed entity (gadget #9, name null) renders the localized „(Name nicht lesbar)“ placeholder + #id secondary chip
       const placeholderRow = nearby.locator('.nearby-row').filter({ hasText: '#9' }).first();
       assert.equal((await placeholderRow.locator('.nearby-name').innerText()).trim(), '(Name nicht lesbar)', 'unnamed entity must render the unreadable-name placeholder');
       assert.match((await placeholderRow.locator('.nearby-name').getAttribute('class')) ?? '', /\bis-placeholder\b/, 'placeholder name should carry is-placeholder');
@@ -683,6 +684,7 @@ export async function run() {
       assert.equal((await row.locator('.status-row-label').innerText()).trim(), 'Eigene API');
       assert.equal((await row.locator('.status-row-value').innerText()).trim(), 'Online');
       assert.match((await row.locator('.status-dot-wrap').getAttribute('class')) ?? '', /tone-success/);
+      assert.equal(await row.locator('.status-dot').getAttribute('data-shape'), 'online', 'connected API dot should use data-shape="online"');
       assert.equal(await row.getAttribute('title'), 'ReforgedBridge Online');
       await navTo(page, 'dashboard');
       const card = page.locator('.bridge-card');
@@ -716,7 +718,7 @@ export async function run() {
     });
 
     // ───────────────────────── Screenshots (dark 1440×900) ─────────────────────────
-    await log.step('release v1.0.0 shot: Kompass bridge connected DE + EN into docs/screenshots/v1.0.0/{de,en}/10-kompass-bridge-dark-1440x900.png (sidebar language dropdown)', async () => {
+    await log.step('release v1.1.0 shot: Kompass bridge connected DE + EN into docs/screenshots/v1.1.0/{de,en}/10-kompass-bridge-dark-1440x900.png (sidebar language dropdown)', async () => {
       await resizeMain(ctx, 1440, 900);
       const langSel = page.locator('aside.sidebar select[data-testid="sidebar-language"]');
       assert.equal(await langSel.count(), 1, 'sidebar language dropdown missing in bridge flow');
@@ -731,10 +733,11 @@ export async function run() {
         assert.equal(info.overflowX, 0, `${locale} bridge release shot: overflowX=${info.overflowX}`);
         assert.equal(info.offscreen.length, 0, `${locale} bridge release shot: offscreen=${JSON.stringify(info.offscreen.slice(0, 3))}`);
         assert.equal(await langSel.isVisible(), true, 'sidebar language dropdown must be visible in release screenshot');
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.fontScale), '1', `${locale} bridge release shot: fontScale must be 1.0`);
         const dir = path.join(RELEASE_SHOT_DIR, locale);
         await fsp.mkdir(dir, { recursive: true });
         const file = path.join(dir, '10-kompass-bridge-dark-1440x900.png');
-        await page.screenshot({ path: file, animations: 'disabled' });
+        await saveScreenshot(page, file);
         const size = (await fsp.stat(file)).size;
         assert.ok(size > 5000, `${locale} bridge release screenshot too small (${size} B)`);
         log.note(`release shot ${locale}/10-kompass-bridge-dark-1440x900.png — ${size} bytes, overflowX=0 offscreen=0 clipped=${info.clipped.length}`);
@@ -764,7 +767,7 @@ export async function run() {
         await page.waitForSelector('.live-provider-strip.is-bridge', { timeout: 8000 }).catch(() => {});
       }
       assert.ok(en, 'EN bridge release shot missing');
-      return `DE ${de.size} B + EN ${en.size} B saved to docs/screenshots/v1.0.0/{de,en}/10-kompass-bridge-dark-1440x900.png; locale restored de`;
+      return `DE ${de.size} B + EN ${en.size} B saved to docs/screenshots/v1.1.0/{de,en}/10-kompass-bridge-dark-1440x900.png; locale restored de`;
     });
 
     // ───────────────────────── Screenshots (dark 1440×900) ─────────────────────────
@@ -963,7 +966,7 @@ export async function run() {
       const headerBadge = (await page.locator('.page-actions .badge').first().innerText()).trim();
       assert.equal(headerBadge, 'ReforgedBridge verbunden');
       const buildsSubtitle = (await page.locator('.page-sub').first().innerText().catch(() => '')).trim();
-      // v1.0.0: Builds is bridge-only; subtitle names ReforgedBridge and never the removed provider
+      // v1.1.0: Builds is bridge-only; subtitle names ReforgedBridge and never the removed provider
       assert.equal(buildsSubtitle, 'Skill-Templates erstellen, Attribute punktgenau verteilen und Builds direkt an ReforgedBridge senden.');
       assert.doesNotMatch(buildsSubtitle, REMOVED_PROVIDER_RE, 'Builds subtitle must not mention the removed provider');
       await page.locator('#empty-import-code').fill(REF_CODE);
@@ -1128,7 +1131,7 @@ export async function run() {
       assert.match(txt, /Live-API-Modus/);
       assert.match(txt, /ReforgedBridge ist aktiv: Live-Daten kommen aus der injizierten Bridge/);
       assert.doesNotMatch(txt, REMOVED_PROVIDER_RE, 'Settings → Eigene API must not mention the removed provider');
-      // v1.0.0: bridge-only mode segmented (ReforgedBridge / Aus)
+      // v1.1.0: bridge-only mode segmented (ReforgedBridge / Aus)
       const seg = page.locator('.segmented[aria-label="Live-API-Modus"]');
       const modes = (await seg.locator('button').allInnerTexts()).map((s) => s.trim());
       assert.deepEqual(modes, ['ReforgedBridge', 'Aus']);
@@ -1521,7 +1524,7 @@ export async function run() {
     await log.step('final config api subtree equals defaults + token hygiene (config/app.log/bridge.log/snapshot) + diagnostics', async () => {
       const cfg = readConfig(userData);
       assert.deepEqual(cfg.api, DEFAULT_API, `config.api mismatch: ${JSON.stringify(cfg.api)}`);
-      // v1.0.0 config shape: new defaults present, config version stamped by backend
+      // v1.1.0 config shape: new defaults present, config version stamped by backend
       assert.equal(cfg.version, 1, `config.version expected 1 (CONFIG_VERSION), got ${cfg.version}`);
       assert.equal(cfg.window.hudOpen, false, 'window.hudOpen default false');
       assert.equal(cfg.window.autoMinimizeOnGameStart, false, 'window.autoMinimizeOnGameStart default false');

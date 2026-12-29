@@ -34,7 +34,8 @@ const rootState = (page) =>
 
 export async function run() {
   const log = createLogger('02-theme-i18n');
-  let ctx = await launchApp({ tag: 'theme' });
+  // Deterministic German first run for the theme/accent/language baseline (German Windows or not).
+  let ctx = await launchApp({ tag: 'theme', env: { GW_REFORGED_UI_LOCALE: 'de' } });
   try {
     let page = ctx.page;
     await waitReady(page);
@@ -47,6 +48,40 @@ export async function run() {
       assert.equal(s.lang, 'de');
       assert.equal(s.navText, 'Übersicht');
       return JSON.stringify(s);
+    });
+
+    await log.step('first-run locale auto-detection: GW_REFORGED_UI_LOCALE=en seeds a fresh profile as EN; existing config keeps stored locale (override ignored)', async () => {
+      let enCtx = await launchApp({ tag: 'firstrun-en', env: { GW_REFORGED_UI_LOCALE: 'en' } });
+      try {
+        let enPage = enCtx.page;
+        await waitReady(enPage);
+        await dismissOnboardingIfPresent(enPage);
+        const s = await rootState(enPage);
+        assert.equal(s.lang, 'en', 'fresh profile with GW_REFORGED_UI_LOCALE=en should start in English');
+        assert.equal(s.navText, 'Overview');
+        const langSel = enPage.locator('aside.sidebar select[data-testid="sidebar-language"]');
+        assert.equal(await langSel.inputValue(), 'en');
+        const sidebar = await enPage.locator('aside.sidebar').innerText();
+        assert.match(sidebar, /Language/);
+        assert.match(sidebar, /Overview/);
+        assert.doesNotMatch(sidebar, /Übersicht/);
+        const cfg = readConfig(enCtx.userData);
+        assert.equal(cfg.locale, 'en', 'fresh config.json should persist locale en');
+        assert.equal((await rpc(enPage, 'app:bootstrap')).config.locale, 'en');
+        // existing configs keep their stored locale: relaunch the same profile even with override=de
+        const old = enCtx;
+        enCtx = await relaunch(enCtx, { env: { GW_REFORGED_UI_LOCALE: 'de' } });
+        carryErrors(old, enCtx);
+        enPage = enCtx.page;
+        await waitReady(enPage);
+        const s2 = await rootState(enPage);
+        assert.equal(s2.lang, 'en', 'existing config must keep stored locale en (env override only applies to fresh profiles)');
+        assert.equal(s2.navText, 'Overview');
+        assert.equal(readConfig(enCtx.userData).locale, 'en');
+        return `env=en fresh → lang=${s.lang} nav=${s.navText} config=en; relaunch with env=de kept lang=${s2.lang}`;
+      } finally {
+        await closeApp(enCtx);
+      }
     });
 
     await log.step('sidebar language dropdown: visible without Settings, de default, selects EN immediately + persists, survives collapse, switches back to DE', async () => {
@@ -94,6 +129,33 @@ export async function run() {
       await until(() => readConfig(ctx.userData).locale === 'de', { timeout: 5000, label: 'config.locale=de persisted via sidebar dropdown' });
       assert.equal((await rpc(page, 'app:bootstrap')).config.locale, 'de', 'bootstrap config.locale should be de');
       return `sidebar dropdown [${options.map((o) => `${o.value}=${o.label}`).join(', ')}] default de; select en → Overview/Trade/Settings + label Language, config persisted en; collapsed count=${collapsedCount} visible=${collapsedVisible}; back to de → Übersicht/Sprache persisted`;
+    });
+
+    await log.step('font scale (Settings → Darstellung): 115% sets html data-font-scale + CSS zoom + config.theme.fontScale; 100% resets (attribute 1, no zoom)', async () => {
+      await navTo(page, 'settings');
+      await settingsSection(page, 'Darstellung');
+      const group = page.locator('[data-testid="font-scale"]');
+      await group.waitFor({ state: 'visible', timeout: 5000 });
+      const values = await group.locator('button[data-value]').evaluateAll((els) => els.map((e) => e.getAttribute('data-value')));
+      assert.deepEqual(values, ['0.85', '1', '1.15', '1.3'], `font-scale values: ${values.join(', ')}`);
+      const groupText = (await group.innerText()).replace(/\s+/g, ' ');
+      for (const label of [/85\s*%/, /Standard/, /Groß/, /Sehr groß/]) assert.match(groupText, label, `font-scale labels missing ${label}: ${groupText}`);
+      assert.equal(await group.locator('button[data-value="1"]').getAttribute('aria-pressed'), 'true', 'default font scale should be 100 %');
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.fontScale), '1', 'fresh profile should have data-font-scale="1"');
+      await group.locator('button[data-value="1.15"]').click();
+      await page.waitForFunction(() => document.documentElement.dataset.fontScale === '1.15', null, { timeout: 5000 });
+      const zoom115 = await page.evaluate(() => getComputedStyle(document.documentElement).zoom);
+      assert.ok(Math.abs(Number(zoom115) - 1.15) < 0.01, `expected CSS zoom ~1.15 at 115 %, got ${zoom115}`);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-scale').trim()), '1.15');
+      await until(() => readConfig(ctx.userData).theme.fontScale === 1.15, { timeout: 5000, label: 'config.theme.fontScale=1.15 persisted' });
+      assert.equal(await group.locator('button[data-value="1.15"]').getAttribute('aria-pressed'), 'true');
+      await group.locator('button[data-value="1"]').click();
+      await page.waitForFunction(() => document.documentElement.dataset.fontScale === '1', null, { timeout: 5000 });
+      const zoom100 = await page.evaluate(() => getComputedStyle(document.documentElement).zoom);
+      assert.ok(String(zoom100) === '1' || String(zoom100) === 'normal', `fontScale 1 must not apply zoom, got ${zoom100}`);
+      await until(() => readConfig(ctx.userData).theme.fontScale === 1, { timeout: 5000, label: 'config.theme.fontScale=1 persisted' });
+      assert.equal(await group.locator('button[data-value="1"]').getAttribute('aria-pressed'), 'true');
+      return `values [${values.join(', ')}]; 1.15 → data-font-scale=1.15 zoom=${zoom115} config.theme.fontScale=1.15; back to 1 → data-font-scale=1 zoom=${zoom100}`;
     });
 
     await log.step('Settings → Hell/Dunkel toggles data-theme (screenshots both)', async () => {

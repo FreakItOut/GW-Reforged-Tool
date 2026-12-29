@@ -1,11 +1,11 @@
-// Flow 12 — v1.0.0 feature acceptance (real Electron + real backend, seeded temp fixtures only):
+// Flow 12 — v1.1.0 feature acceptance (real Electron + real backend, seeded temp fixtures only):
 // System section (app:systemCheck 9 groups, auto-minimize persistence, Diagnose-Paket button),
 // character auto-login saved names, mods game-dir-changed callouts + backup folder badges/disabled
 // restore, GWToolbox plugins card (toggle, World Completion validation + save, unavailable state),
 // trade price alarms (QuotesTab create/toggle/delete + config validation + trade:quoteAlert handling),
 // unreadable-name placeholders and ping n/v (renderer snapshot handling).
 //
-// All selectors/labels are aligned with the finished v1.0.0 renderer (Phase 2 i18n keys
+// All selectors/labels are aligned with the finished v1.1.0 renderer (Phase 2 i18n keys
 // settings.system.*, trade.quoteAlerts.*, mods.gwtoolbox.*, game.login.saved*). Never click
 // native-dialog buttons, Gw.exe actions or "Loadout anwenden"/"Wiederherstellen".
 import fsp from 'node:fs/promises';
@@ -164,11 +164,12 @@ export async function run() {
     qa_keep_top: 'keep-top',
   });
 
-  // Config fixture: fake game install (deterministic gameDir), onboarding done
+  // Config fixture: fake game install (deterministic gameDir), onboarding done, watched quote key (trend row)
   await writeJson(path.join(userData, 'config.json'), {
     version: 1,
     locale: 'de',
     game: { executablePath: fakeGameExe },
+    trade: { quoteWatchlist: [SEED_TRADER_KEY] },
     window: { onboardingDone: true, lastView: 'dashboard' },
   });
 
@@ -204,6 +205,20 @@ export async function run() {
     gameDir: fakeGameDir,
   });
 
+  // GWToolbox++ installed tool fixture (verification badge: dummy non-PE exe → signatureStatus "unknown", SHA-256 prefix)
+  await writeJson(path.join(userData, 'tools', 'gwtoolbox', 'version.json'), { version: '8.34', installedAt: '2026-12-01T10:00:00.000Z' });
+  await fsp.writeFile(path.join(userData, 'tools', 'gwtoolbox', 'GWToolbox.exe'), Buffer.from('MZ-qa-gwtoolbox-exe-not-a-valid-pe32-file'), 'utf8');
+
+  // Price history fixture: 3 samples across the last 3 days for the watched trader key (15-min throttle / 14-day retention)
+  const nowMs = Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const historySamples = [
+    { t: nowMs - 3 * DAY_MS, prices: { [SEED_TRADER_KEY]: 4000 } },
+    { t: nowMs - 2 * DAY_MS, prices: { [SEED_TRADER_KEY]: 4200 } },
+    { t: nowMs - 1 * DAY_MS, prices: { [SEED_TRADER_KEY]: 4400 } },
+  ];
+  await fsp.writeFile(path.join(userData, 'price-history.jsonl'), historySamples.map((s) => JSON.stringify(s)).join('\n') + '\n', 'utf8');
+
   // Trader quotes cache fixture (guarantees QuotesTab rows even offline)
   await writeJson(path.join(userData, 'trader-quotes-cache.json'), {
     updatedAt: '2026-12-28T10:00:00.000Z',
@@ -233,7 +248,7 @@ export async function run() {
       const content = page.locator('.settings-content');
       await content.waitFor({ state: 'visible', timeout: 5000 });
       const diag = await rpc(page, 'app:diagnostics');
-      assert.deepEqual(diag.checks.map((c) => c.id), DIAGNOSTIC_IDS, 'diagnostics must report exactly the 9 v1.0.0 checks');
+      assert.deepEqual(diag.checks.map((c) => c.id), DIAGNOSTIC_IDS, 'diagnostics must report exactly the 9 v1.1.0 checks');
       await page.waitForFunction(() => document.querySelectorAll('.settings-content .system-check-group').length === 9, null, { timeout: 10000 });
       const report = await rpc(page, 'app:systemCheck');
       assert.deepEqual(report.groups.map((g) => g.id), SYSTEM_GROUPS, `systemCheck group ids: ${report.groups.map((g) => g.id).join(',')}`);
@@ -274,7 +289,7 @@ export async function run() {
         label: 'systemCheck rerun finished',
       });
       const appVersionRow = dom.find((g) => g.title === 'App')?.rows.find((r) => r.label === 'App version');
-      assert.equal(appVersionRow?.value, '1.0.0', `App version check row expected 1.0.0, got ${JSON.stringify(appVersionRow)}`);
+      assert.equal(appVersionRow?.value, '1.1.0', `App version check row expected 1.1.0, got ${JSON.stringify(appVersionRow)}`);
       // Auto-minimize toggle (exact aria-label "Tool beim Spielstart minimieren")
       const toggle = content.locator('button[role="switch"][aria-label="Tool beim Spielstart minimieren"]');
       assert.equal(await toggle.count(), 1, 'auto-minimize toggle missing in System section');
@@ -288,7 +303,7 @@ export async function run() {
       await exportBtn.waitFor({ state: 'visible', timeout: 4000 });
       assert.equal(await exportBtn.count(), 1);
       assert.equal(await exportBtn.isDisabled(), false, 'Diagnose-Paket button should be enabled');
-      return `groups [${report.groups.map((g) => g.id).join(', ')}] / ${flatChecks.length} DOM rows match app:systemCheck; App version 1.0.0; rerun ok; auto-minimize=true persisted in config.window; Diagnose-Paket button enabled (not clicked)`;
+      return `groups [${report.groups.map((g) => g.id).join(', ')}] / ${flatChecks.length} DOM rows match app:systemCheck; App version 1.1.0; rerun ok; auto-minimize=true persisted in config.window; Diagnose-Paket button enabled (not clicked)`;
     });
     // ── 2) Character auto-login saved names ──
     await log.step('GameView AutoLoginCard: saved character names chips/combobox persist via config:update, select + remove work', async () => {
@@ -381,6 +396,33 @@ export async function run() {
     });
 
     // ── 4) GWToolbox plugins card ──
+    await log.step('ModsView GWToolbox tool card verification badge (data-testid=gwtoolbox-verification, data-status, SHA-256 prefix)', async () => {
+      await navTo(page, 'mods');
+      const state = await rpc(page, 'mods:getState');
+      const gwt = state.tools.find((t) => t.id === 'gwtoolbox');
+      assert.equal(gwt?.installed, true, 'GWToolbox tool fixture should be installed');
+      const allowed = ['valid', 'unsigned', 'invalid', 'unknown'];
+      assert.ok(allowed.includes(gwt.signatureStatus), `unexpected signatureStatus ${JSON.stringify(gwt.signatureStatus)}`);
+      assert.match(String(gwt.sha256 ?? ''), /^[0-9a-f]{64}$/, 'GWToolbox sha256 missing');
+      const gwtCard = page
+        .locator('.mods-grid article.mod-card')
+        .filter({ has: page.locator('.mod-name', { hasText: /^GWToolbox\+\+$/ }) })
+        .first();
+      await gwtCard.waitFor({ state: 'visible', timeout: 6000 });
+      const badge = gwtCard.locator('[data-testid="gwtoolbox-verification"]');
+      await badge.waitFor({ state: 'visible', timeout: 8000 });
+      const status = await badge.getAttribute('data-status');
+      assert.equal(status, gwt.signatureStatus, 'badge data-status must equal backend signatureStatus');
+      assert.ok(allowed.includes(status), `invalid badge data-status "${status}"`);
+      assert.ok((await badge.innerText()).trim().length > 0, 'verification badge has no label');
+      const verifyText = (await gwtCard.locator('.mod-verify').innerText()).replace(/\s+/g, ' ');
+      assert.match(verifyText, /SHA-256: [0-9a-f]{12}/, `verification SHA-256 prefix missing: ${verifyText}`);
+      assert.ok(verifyText.includes(`SHA-256: ${gwt.sha256.slice(0, 12)}`), 'verification prefix must match backend sha256');
+      assert.match(verifyText, /Rein informativ/, 'informational hint missing');
+      assert.match((await badge.getAttribute('title')) ?? '', /Rein informativ/);
+      return `status=${status} label="${(await badge.innerText()).trim()}" sha256 prefix=${gwt.sha256.slice(0, 12)}. (dummy non-PE exe → informational only)`;
+    });
+
     await log.step('ModsView GWToolbox card: profile, plugin toggles persist in Plugins.json (unknown keys kept), World Completion preset validation + save persist fields', async () => {
       await navTo(page, 'mods');
       const card = page.locator('.gwtoolbox-card');
@@ -552,6 +594,61 @@ export async function run() {
       return `invalid price 0 rejected (Invalid config + UI inline error, not persisted); bell → .quote-alarm-form → price 5000 above → alert "${created.name}" persisted + listed "ab 5.000 g"; toggle off/on; delete → list empty + toast`;
     });
 
+    await log.step('Trade trends/stats + CSV export: seeded price-history.jsonl → pinned row .quote-trend-row/.quote-sparkline + Min/Max/Median/Δ 7 T./Spanne; feed toolbar [data-testid="trade-export-csv"] visible+enabled (not clicked)', async () => {
+      const hist = await rpc(page, 'trade:priceHistory', { keys: [SEED_TRADER_KEY], days: 7 });
+      assert.equal(hist.days, 7);
+      const series = hist.series?.[SEED_TRADER_KEY] ?? [];
+      assert.ok(series.length >= 3, `expected >=3 price-history points, got ${series.length}`);
+      for (let i = 1; i < series.length; i++) assert.ok(series[i].t >= series[i - 1].t, 'price history series must be ascending by t');
+      for (const sample of historySamples) {
+        assert.ok(
+          series.some((p) => p.t === sample.t && p.price === sample.prices[SEED_TRADER_KEY]),
+          `seeded sample missing in trade:priceHistory: ${JSON.stringify(sample)}`,
+        );
+      }
+      // Feed toolbar CSV export button: native save dialog cannot be driven by Playwright → assert visible+enabled only, never click.
+      await navTo(page, 'trade');
+      await page.locator('#trade-tab-feed').click();
+      await page.locator('#trade-panel-feed').waitFor({ state: 'visible', timeout: 5000 });
+      const exportBtn = page.locator('button[data-testid="trade-export-csv"]');
+      assert.equal(await exportBtn.count(), 1, 'trade-export-csv button missing');
+      assert.equal((await exportBtn.innerText()).trim(), 'CSV exportieren');
+      assert.equal(await exportBtn.isVisible(), true);
+      assert.equal(await exportBtn.isEnabled(), true);
+      log.note('trade-export-csv button asserted visible+enabled; NOT clicked (native save dialog via trade:exportCsv); CSV format (UTF-8 BOM, columns timestamp,channel,sender,message,id) is backend/unit-covered');
+      // QuotesTab: pinned watched row shows trend row + sparkline + stats
+      await sendMainEvent(ctx, 'trade:quotes', {
+        updatedAt: new Date().toISOString(),
+        entries: [
+          { key: SEED_TRADER_KEY, name: SEED_TRADER_NAME, group: 'dye', buy: 4000, sell: 4500, updatedAt: Date.now() - 60_000 },
+          { key: '0a009224d00c01', name: 'Vial of Dye [White]', group: 'dye', buy: 9000, sell: 9500, updatedAt: Date.now() - 60_000 },
+        ],
+        source: 'cache',
+        error: null,
+      });
+      await page.locator('#trade-tab-quotes').click();
+      await page.locator('#trade-panel-quotes').waitFor({ state: 'visible', timeout: 5000 });
+      const trend = page.locator(`.quote-trend-row[data-testid="quote-trend"][data-key="${SEED_TRADER_KEY}"]`);
+      await trend.waitFor({ state: 'visible', timeout: 8000 });
+      const spark = trend.locator('[data-testid="quote-sparkline"]');
+      assert.equal(await spark.count(), 1, 'quote sparkline missing on watched trend row');
+      assert.ok((await spark.locator('svg path.quote-sparkline-line').count()) >= 1, 'sparkline line path missing');
+      assert.match((await spark.getAttribute('aria-label')) ?? '', /Preisverlauf der letzten 7 Tage/);
+      const stats = await trend.locator('.quote-trend-stats .quote-trend-stat').allInnerTexts();
+      assert.equal(stats.length, 5, `expected 5 trend stats (Min/Max/Median/Δ/Spanne), got ${stats.length}`);
+      const trendText = (await trend.innerText()).replace(/\s+/g, ' ');
+      const trendLower = trendText.toLowerCase(); // labels are CSS-uppercased (eyebrow style)
+      for (const label of ['min', 'max', 'median', 'spanne']) {
+        assert.ok(trendLower.includes(label), `trend stats missing "${label}": ${trendText}`);
+      }
+      assert.match(trendLower, /7 t\./, `trend stats missing "Δ 7 T." label: ${trendText}`);
+      for (const stat of stats) assert.ok(stat.replace(/\s+/g, ' ').trim().length > 3, `empty trend stat: ${stat}`);
+      assert.match(trendText, /\d+(?:[.,]\d+)?k|\d+g/, 'trend stat values missing');
+      // Non-watched row has no trend row while the watchlist is non-empty
+      assert.equal(await page.locator('.quote-trend-row[data-key="0a009224d00c01"]').count(), 0, 'unwatched row must not show a trend row');
+      return `trade:priceHistory ${series.length} points (seeded 3 present, ascending); CSV button visible+enabled "CSV exportieren" (not clicked); .quote-trend-row[${SEED_TRADER_KEY}] sparkline + 5 stats [${stats.map((s) => s.replace(/\s+/g, ' ').trim()).join(' | ')}]`;
+    });
+
     await log.step('trade:quoteAlert main→renderer event handling: in-app toast (Preisalarm: name / price · condition), recent hit in „Preisalarm-Treffer“ card (AlertsTab), sound path runs without errors', async () => {
       const nowIso = new Date().toISOString();
       const payload = {
@@ -620,6 +717,52 @@ export async function run() {
     });
 
     // ── 7) Relaunch persistence ──
+    await log.step('Inventory valuation: [data-testid="inventory-valuation"] empty state without matching quote and valued state (data-valued/data-total, total, count, note) with quotes', async () => {
+      await navTo(page, 'live');
+      const quotesSnap = {
+        updatedAt: new Date().toISOString(),
+        entries: [
+          { key: SEED_TRADER_KEY, name: SEED_TRADER_NAME, group: 'dye', buy: 4000, sell: 4500, updatedAt: Date.now() - 60_000 },
+          { key: '0a009224d00c01', name: 'Vial of Dye [White]', group: 'dye', buy: 9000, sell: 9500, updatedAt: Date.now() - 60_000 },
+        ],
+        source: 'cache',
+        error: null,
+      };
+      await sendMainEvent(ctx, 'trade:quotes', quotesSnap);
+      // (a) item without any matching quote → 0 valued, empty placeholder "Keine Kurse für diese Items"
+      let snap = makeSyntheticSnapshot(new Date().toISOString());
+      snap.inventory = { bagCount: 1, itemCount: 2, bags: [{ type: 'Inventory', itemCount: 2 }] };
+      snap.inventoryItems = [{ name: 'QA Unpriced Item', quantity: 2 }];
+      await sendMainEvent(ctx, 'bridge:snapshot', snap);
+      const block = page.locator('.lc-inventory [data-testid="inventory-valuation"]');
+      await block.waitFor({ state: 'visible', timeout: 6000 });
+      await until(
+        async () => (await block.getAttribute('data-valued')) === '0' && (await block.getAttribute('data-total')) === '2',
+        { timeout: 5000, label: 'inventory valuation empty state data-valued=0 data-total=2' },
+      );
+      assert.equal((await block.locator('.inv-valuation-empty').innerText()).trim(), 'Keine Kurse für diese Items');
+      assert.equal(await block.locator('.inv-valuation-total').count(), 0);
+      assert.match((await block.locator('.inv-valuation-count').innerText()).replace(/\s+/g, ' '), /0 von 2 Items bewertet/);
+      // (b) named items with quotes: black 2×4500 + white 1×9500 = 18500 ("18.5k"), 3 of 4 units (incl. unnamed slot)
+      snap = makeSyntheticSnapshot(new Date().toISOString());
+      snap.inventory = { bagCount: 1, itemCount: 4, bags: [{ type: 'Inventory', itemCount: 4 }] };
+      snap.inventoryItems = [
+        { name: SEED_TRADER_NAME, quantity: 2 },
+        { name: 'Vial of Dye [White]', quantity: 1 },
+        { name: null, quantity: 1 },
+      ];
+      await sendMainEvent(ctx, 'bridge:snapshot', snap);
+      await until(
+        async () => (await block.getAttribute('data-valued')) === '3' && (await block.getAttribute('data-total')) === '4',
+        { timeout: 5000, label: 'inventory valuation valued state data-valued=3 data-total=4' },
+      );
+      assert.equal((await block.locator('.inv-valuation-total').innerText()).trim(), '18.5k');
+      assert.match((await block.locator('.inv-valuation-count').innerText()).replace(/\s+/g, ' '), /3 von 4 Items bewertet/);
+      assert.match((await block.locator('.inv-valuation-note').innerText()).replace(/\s+/g, ' '), /Händlerkursen/);
+      assert.equal(await block.locator('.inv-valuation-empty').count(), 0);
+      return `empty: data-valued=0 data-total=2 "Keine Kurse für diese Items"; valued: data-valued=3 data-total=4 total=18.5k "3 von 4 Items bewertet" + note`;
+    });
+
     await log.step('relaunch on same userData: auto-minimize=true, savedCharacterNames, GWToolbox edits persist; toggle auto-minimize back off', async () => {
       await closeApp(ctx, { keepData: true });
       ctx = await launchApp({ userData, base: tempRoot, tag: 'v100', noHud: true, env: { GW_REFORGED_GWTOOLBOX_PROFILE: profileDir } });
@@ -652,7 +795,7 @@ export async function run() {
       return `after relaunch: window.autoMinimizeOnGameStart=true (toggle restored, set back false), savedCharacterNames=['QA Hero'], quoteAlerts=[], World Completion 2/24/16, plugins [GWToolbox, World Completion]`;
     });
 
-    await log.step('no console errors / page errors (main v1.0.0 feature pass)', async () => {
+    await log.step('no console errors / page errors (main v1.1.0 feature pass)', async () => {
       await sleep(300);
       assert.deepEqual(ctx.pageErrors, [], `pageErrors: ${JSON.stringify(ctx.pageErrors)}`);
       assert.deepEqual(ctx.consoleErrors, [], `consoleErrors: ${JSON.stringify(ctx.consoleErrors)}`);
@@ -691,6 +834,58 @@ export async function run() {
   } finally {
     if (ctx2) await closeApp(ctx2);
     await fsp.rm(tempRoot, { recursive: true, force: true }).catch(() => {});
+  }
+
+  // ── 9) Onboarding checklist with seeded game path (game item ok) ──
+  let onboardCtx = null;
+  const onboardRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'gwrt-e2e-onboard-'));
+  try {
+    const onboardUserData = path.join(onboardRoot, 'userData');
+    const onboardGameDir = path.join(onboardRoot, 'fake-game');
+    await fsp.mkdir(onboardGameDir, { recursive: true });
+    const onboardExe = path.join(onboardGameDir, 'Gw.exe');
+    await fsp.writeFile(onboardExe, Buffer.from('MZ-qa-fake-game-exe'), 'utf8');
+    await writeJson(path.join(onboardUserData, 'config.json'), {
+      version: 1,
+      locale: 'de',
+      game: { executablePath: onboardExe },
+      window: { onboardingDone: false },
+    });
+    onboardCtx = await launchApp({
+      userData: onboardUserData,
+      base: onboardRoot,
+      tag: 'v100-onboard',
+      noHud: true,
+      env: { GW_REFORGED_UI_LOCALE: 'de' },
+    });
+    const opage = onboardCtx.page;
+    await waitReady(opage);
+    await log.step('Onboarding checklist with seeded game path: [data-testid="onboarding-checklist"] visible, game item data-status="ok", gwtoolbox/bridge allowed statuses, dismissal persists', async () => {
+      await opage.locator('#onboarding-title').waitFor({ state: 'visible', timeout: 6000 });
+      const checklist = opage.locator('[data-testid="onboarding-checklist"]');
+      await checklist.waitFor({ state: 'visible', timeout: 4000 });
+      const items = await checklist.locator('[data-check]').evaluateAll((els) =>
+        els.map((e) => ({ id: e.getAttribute('data-check'), status: e.getAttribute('data-status') })),
+      );
+      assert.deepEqual(items.map((i) => i.id).sort(), ['bridge', 'game', 'gwtoolbox'], `checklist items: ${JSON.stringify(items)}`);
+      const game = items.find((i) => i.id === 'game');
+      assert.equal(game?.status, 'ok', `seeded game path must make the game checklist item ok, got ${JSON.stringify(items)}`);
+      for (const id of ['gwtoolbox', 'bridge']) {
+        const it = items.find((i) => i.id === id);
+        assert.ok(['ok', 'warn', 'neutral'].includes(it?.status), `${id} checklist item invalid status ${JSON.stringify(it)}`);
+      }
+      assert.match((await checklist.innerText()).replace(/\s+/g, ' '), /1 von 3 bereit/);
+      const dismissed = await dismissOnboardingIfPresent(opage);
+      assert.equal(dismissed, true, 'onboarding dismiss failed');
+      await until(() => readConfig(onboardUserData).window.onboardingDone === true, { timeout: 5000, label: 'seeded onboarding dismissal persisted' });
+      await sleep(250);
+      assert.deepEqual(onboardCtx.pageErrors, []);
+      assert.deepEqual(onboardCtx.consoleErrors, []);
+      return `checklist [${items.map((i) => `${i.id}:${i.status}`).join(', ')}], "1 von 3 bereit", dismissal persisted, no console/page errors`;
+    });
+  } finally {
+    if (onboardCtx) await closeApp(onboardCtx);
+    await fsp.rm(onboardRoot, { recursive: true, force: true }).catch(() => {});
   }
 
   return log.summary();

@@ -1,5 +1,5 @@
 // Flow 9 — Acceptance screenshots (real Electron) into docs/screenshots/electron + layout checks (1440×900, 1280×800)
-// plus the curated public release sets (v1.0.0): docs/screenshots/v1.0.0/{de,en}/01..09 (flow 10 adds 10-kompass-bridge).
+// plus the curated public release sets (v1.1.0): docs/screenshots/v1.1.0/{de,en}/01..09 (flow 10 adds 10-kompass-bridge).
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -13,6 +13,7 @@ import {
   inspectView,
   createLogger,
   shot,
+  saveScreenshot,
   rpc,
   SHOT_DIR,
   RELEASE_SHOT_DIR,
@@ -56,7 +57,7 @@ async function capture(page, log, name, { wait = 450 } = {}) {
   return { name, file, info };
 }
 
-/** Curated release screenshot into docs/screenshots/v1.0.0/<locale>/<name> (strict layout: no overflow/offscreen/fatal). */
+/** Curated release screenshot into docs/screenshots/v1.1.0/<locale>/<name> (strict layout: no overflow/offscreen/fatal). */
 async function captureRelease(page, log, locale, name, { wait = 500 } = {}) {
   await scrollTop(page);
   await clearToasts(page);
@@ -68,10 +69,12 @@ async function captureRelease(page, log, locale, name, { wait = 500 } = {}) {
   const langSel = page.locator('aside.sidebar select[data-testid="sidebar-language"]');
   assert.equal(await langSel.count(), 1, `${locale}/${name}: sidebar language dropdown missing`);
   assert.equal(await langSel.isVisible(), true, `${locale}/${name}: sidebar language dropdown not visible (sidebar must be visible)`);
+  // Release screenshots must be taken at default font scale 1.0 (no CSS zoom)
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.fontScale), '1', `${locale}/${name}: fontScale must be 1.0 for release screenshots`);
   const dir = path.join(RELEASE_SHOT_DIR, locale);
   await fsp.mkdir(dir, { recursive: true });
   const file = path.join(dir, name);
-  await page.screenshot({ path: file, animations: 'disabled' });
+  await saveScreenshot(page, file);
   const size = (await fsp.stat(file)).size;
   assert.ok(size > 5000, `${locale}/${name}: suspiciously small screenshot (${size} bytes)`);
   log.note(`release shot ${locale}/${name} — ${size} bytes, overflowX=0 offscreen=0 clipped=${info.clipped.length}`);
@@ -212,7 +215,7 @@ export async function run() {
       await sleep(450);
       await shot(page, '17b-settings-diagnostics-dark-1440x900');
       log.note('shot 17b-settings-diagnostics-dark-1440x900.png — diagnostics (9 checks) + log viewer');
-      // v1.0.0: new System section (auto-runs app:systemCheck; button reads „System prüfen“ then „Erneut prüfen“)
+      // v1.1.0: new System section (auto-runs app:systemCheck; button reads „System prüfen“ then „Erneut prüfen“)
       await settingsSection(page, 'System');
       await page.waitForSelector('.system-check-group', { timeout: 10000 }).catch(() => {});
       const sysCheckBtn = page.locator('.settings-content button').filter({ hasText: /System prüfen|Erneut prüfen/i }).first();
@@ -277,8 +280,8 @@ export async function run() {
       return `wiki search state: ${state}`;
     });
 
-    // ── Curated public release sets (docs/screenshots/v1.0.0/{de,en}) ──
-    await log.step('curated release shots v1.0.0: DE set (9 copied from verified dark/light captures) + EN set (9 live captures after sidebar dropdown → English)', async () => {
+    // ── Curated public release sets (docs/screenshots/v1.1.0/{de,en}) ──
+    await log.step('curated release shots v1.1.0: DE set (9 copied from verified dark/light captures) + EN set (9 live captures after sidebar dropdown → English)', async () => {
       await resizeMain(ctx, 1440, 900);
       const deDir = path.join(RELEASE_SHOT_DIR, 'de');
       const enDir = path.join(RELEASE_SHOT_DIR, 'en');
@@ -392,7 +395,7 @@ export async function run() {
         if (info.clipped.length) issues.push(`clipped=${info.clipped.length}:${JSON.stringify(info.clipped.slice(0, 3))}`);
         sweep.push(`${v.id}:${issues.length ? issues.join(' ') : 'clean'}`);
       }
-      // also settings sub-sections at 1280 (v1.0.0: 7 sub-sections besides Darstellung, incl. System + Updates)
+      // also settings sub-sections at 1280 (v1.1.0: 7 sub-sections besides Darstellung, incl. System + Updates)
       await navTo(page, 'settings');
       for (const sec of ['Benachrichtigungen', 'Autostart', 'Eigene API', 'System', 'Updates', 'Daten & Sicherung', 'Über']) {
         await settingsSection(page, sec);

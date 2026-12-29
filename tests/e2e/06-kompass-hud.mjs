@@ -14,6 +14,7 @@ import {
   readConfig,
   listWindows,
   SHOT_DIR,
+  saveScreenshot,
   until,
   sleep,
   assert,
@@ -77,6 +78,10 @@ export async function run() {
       assert.equal((await row.locator('.status-row-value').innerText()).trim(), 'Offline');
       const dotClass = (await row.locator('.status-dot-wrap').getAttribute('class')) ?? '';
       assert.match(dotClass, /tone-neutral/, `sidebar API status should be neutral, was "${dotClass}"`);
+      // a11y/status shapes: status-cluster role=group + data-shape on the dots
+      assert.equal(await page.locator('aside.sidebar .status-cluster').getAttribute('role'), 'group');
+      const apiShape = await row.locator('.status-dot').getAttribute('data-shape');
+      assert.ok(['online', 'activity', 'warning', 'error', 'idle', 'accent'].includes(apiShape), `invalid status-dot data-shape "${apiShape}"`);
       // dashboard live card: single own-API card (.bridge-card), ReforgedBridge offline copy
       const card = page.locator('.bridge-card');
       assert.equal(await card.count(), 1, 'expected exactly one dashboard own-API card (.bridge-card)');
@@ -192,6 +197,70 @@ export async function run() {
       return `sections: ${navItems.join(' · ')}; modes [${modes.join(' | ')}] active ReforgedBridge; HUD toggle in first card → window.hudOpen true→false persisted via config:update (no extra window); poll options=${optCount}`;
     });
 
+    await log.step('Settings → Eigene API: HUD options card (opacity slider 0.3-1.0 step 0.05, click-through switch, reset position) persists window.hudOpacity/hudClickThrough/hudBounds + hud RPCs; survives reload', async () => {
+      await navTo(page, 'settings');
+      await settingsSection(page, 'Eigene API');
+      const card = page.locator('.settings-content .hud-options-card');
+      await card.waitFor({ state: 'visible', timeout: 6000 });
+      const slider = page.locator('input[type="range"][data-testid="hud-opacity"]');
+      await slider.waitFor({ state: 'visible', timeout: 6000 });
+      assert.equal(await slider.getAttribute('min'), '0.3');
+      assert.equal(await slider.getAttribute('max'), '1');
+      assert.equal(await slider.getAttribute('step'), '0.05');
+      assert.equal(await slider.inputValue(), '1');
+      const initial = await rpc(page, 'hud:getOptions');
+      assert.equal(initial.open, false);
+      assert.equal(initial.opacity, 1);
+      assert.equal(initial.clickThrough, false);
+      assert.equal(initial.bounds, null);
+      // opacity → debounced commit → config.json + RPC (set range value via native setter + input/change events)
+      await slider.evaluate((el) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(el, '0.55');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await until(async () => (await rpc(page, 'hud:getOptions')).opacity === 0.55, { timeout: 7000, label: 'hud:getOptions opacity 0.55' });
+      await until(() => readConfig(ctx.userData).window.hudOpacity === 0.55, { timeout: 5000, label: 'window.hudOpacity=0.55 persisted' });
+      await until(async () => (await page.locator('[data-testid="hud-opacity-value"]').innerText()).trim() === '55 %', { timeout: 4000, label: 'opacity value label 55 %' });
+      // click-through switch → config + RPC
+      const ct = page.locator('[data-testid="hud-clickthrough"]');
+      assert.equal(await ct.getAttribute('role'), 'switch');
+      assert.equal(await ct.getAttribute('aria-checked'), 'false');
+      await ct.click();
+      await until(() => readConfig(ctx.userData).window.hudClickThrough === true, { timeout: 5000, label: 'window.hudClickThrough=true persisted' });
+      await until(async () => (await ct.getAttribute('aria-checked')) === 'true', { timeout: 4000, label: 'click-through switch on' });
+      assert.equal((await rpc(page, 'hud:getOptions')).clickThrough, true);
+      // reset position button → hud:resetPosition without error, bounds null + success toast
+      const reset = page.locator('[data-testid="hud-reset-position"]');
+      assert.equal(await reset.isEnabled(), true);
+      await reset.click();
+      const resetToast = page.locator('.toast-viewport .toast').filter({ hasText: 'HUD-Position zurückgesetzt' }).first();
+      await resetToast.waitFor({ state: 'visible', timeout: 5000 });
+      const afterReset = await rpc(page, 'hud:getOptions');
+      assert.equal(afterReset.bounds, null);
+      assert.equal(readConfig(ctx.userData).window.hudBounds, null);
+      // persists after reload
+      await page.reload();
+      await waitReady(page);
+      const persisted = await rpc(page, 'hud:getOptions');
+      assert.equal(persisted.opacity, 0.55);
+      assert.equal(persisted.clickThrough, true);
+      assert.equal(persisted.bounds, null);
+      await navTo(page, 'settings');
+      await settingsSection(page, 'Eigene API');
+      await page.waitForSelector('[data-testid="hud-opacity"]', { timeout: 6000 });
+      assert.equal(await page.locator('input[type="range"][data-testid="hud-opacity"]').inputValue(), '0.55');
+      assert.equal(await page.locator('[data-testid="hud-clickthrough"]').getAttribute('aria-checked'), 'true');
+      // restore defaults for the remaining HUD steps
+      await rpc(page, 'hud:setOptions', { opacity: 1, clickThrough: false });
+      await until(() => {
+        const c = readConfig(ctx.userData);
+        return c.window.hudOpacity === 1 && c.window.hudClickThrough === false;
+      }, { timeout: 5000, label: 'HUD options restored to defaults' });
+      return `slider range 0.3-1.0 step 0.05; opacity 1→0.55 (label 55 %) + clickThrough false→true persisted in config.window + hud:getOptions; resetPosition → bounds null + toast; survived reload; defaults restored`;
+    });
+
     await log.step('GW_REFORGED_NO_HUD=1: HUD toggle reports open=false, no second window, warning toast', async () => {
       await navTo(page, 'live');
       // back on the primary ReforgedBridge setup after remount
@@ -288,7 +357,7 @@ export async function run() {
       assert.equal(mainState, 'ok');
       // screenshot of the HUD window
       await fsp.mkdir(SHOT_DIR, { recursive: true });
-      await hud.screenshot({ path: `${SHOT_DIR}/hud-focus.png`, animations: 'disabled' });
+      await saveScreenshot(hud, `${SHOT_DIR}/hud-focus.png`);
       return `HUD window: url=…#hud, body.hud-mode, alwaysOnTop=${hudWins[0].alwaysOnTop} (env probe=${aotProbe}${aotProbe ? '' : ', OS topmost unavailable in this session'}), resizable=false, bounds=${hudWins[0].bounds.width}x${hudWins[0].bounds.height}, text="${hudText.slice(0, 70)}"`;
     });
 

@@ -1,6 +1,6 @@
-﻿// Flow 7 — Settings sections (v1.0.0): 8 sections incl. Eigene API (bridge-only) and System,
+﻿// Flow 7 — Settings sections (v1.1.0): 8 sections incl. Eigene API (bridge-only) and System,
 // diagnostics (9 checks), System section (app:systemCheck groups, auto-minimize toggle,
-// diagnostics package button), log viewer, test notification, autostart read, About 1.0.0.
+// diagnostics package button), log viewer, test notification, autostart read, About 1.1.0.
 import {
   launchApp,
   closeApp,
@@ -21,7 +21,7 @@ const DIAGNOSTIC_IDS = ['game-install', 'game-executable', 'encryption', 'trade-
 const SYSTEM_CHECK_GROUPS = ['app', 'system', 'gpu', 'storage', 'game', 'mods', 'bridge', 'gwtoolbox', 'trade'];
 const REMOVED_PROVIDER_RE = new RegExp('day' + 'break', 'i');
 
-// Final v1.0.0 renderer hooks (SettingsView SystemSection + de.ts settings.system.*/settings.diag.*).
+// Final v1.1.0 renderer hooks (SettingsView SystemSection + de.ts settings.system.*/settings.diag.*).
 const SYSTEM_UI = {
   section: 'System',
   checkButton: /System prüfen|Erneut prüfen/i, // button label switches after the automatic first run
@@ -38,7 +38,7 @@ export async function run() {
     await dismissOnboardingIfPresent(page);
     await navTo(page, 'settings');
 
-    await log.step('settings nav lists all 8 v1.0.0 sections (incl. System after Eigene API) and each renders content', async () => {
+    await log.step('settings nav lists all 8 v1.1.0 sections (incl. System after Eigene API) and each renders content', async () => {
       const items = (await page.locator('.settings-nav .settings-nav-item').allInnerTexts()).map((s) => s.trim());
       assert.deepEqual(items, SETTINGS_SECTIONS, `settings sections: ${items.join(' | ')}`);
       // System must sit directly after Eigene API (Insertion order as designed)
@@ -62,6 +62,25 @@ export async function run() {
         assert.equal(active.trim(), label);
         assert.ok(txt.trim().length > 80, `section "${label}" looks empty`);
         assert.doesNotMatch(txt, REMOVED_PROVIDER_RE, `section "${label}" must not mention the removed provider`);
+        if (label === 'Darstellung') {
+          // Keyboard shortcuts reference card: 8 rows, each with keys + description
+          assert.equal(await page.locator('.settings-content .shortcuts-card').count(), 1, 'shortcuts-card missing in Darstellung');
+          const rows = page.locator('.shortcuts-card .shortcut-row');
+          assert.equal(await rows.count(), 8, `expected 8 shortcut rows, got ${await rows.count()}`);
+          for (let i = 0; i < 8; i++) {
+            const row = rows.nth(i);
+            assert.ok(((await row.locator('.shortcut-keys').innerText().catch(() => '')) || '').trim().length > 0, `shortcut row ${i} missing keys`);
+            assert.ok(((await row.locator('.shortcut-desc').innerText()) || '').trim().length > 3, `shortcut row ${i} missing description`);
+            assert.ok(await row.getAttribute('data-shortcut'), `shortcut row ${i} missing data-shortcut`);
+          }
+        }
+        if (label === 'System') {
+          // Problem melden button (never clicked: opens diagnostics export/native dialog + optional GitHub)
+          const reportBtn = page.locator('[data-testid="report-issue-button"]');
+          assert.equal(await reportBtn.count(), 1, '[data-testid="report-issue-button"] missing in System section');
+          assert.equal((await reportBtn.innerText()).trim(), 'Problem melden');
+          assert.equal(await reportBtn.isEnabled(), true, 'Problem melden button should be enabled');
+        }
       }
       // Eigene API is bridge-only: Segmented has only ReforgedBridge / Aus
       await settingsSection(page, 'Eigene API');
@@ -74,7 +93,7 @@ export async function run() {
       return `sections: ${items.join(' · ')} — all rendered non-empty; Eigene API modes [${modes.join(' | ')}] + Fokus-HUD toggle`;
     });
 
-    await log.step('Daten & Sicherung: diagnostics list renders all 9 v1.0.0 checks (matches app:diagnostics, no legacy check)', async () => {
+    await log.step('Daten & Sicherung: diagnostics list renders all 9 v1.1.0 checks (matches app:diagnostics, no legacy check)', async () => {
       await settingsSection(page, 'Daten & Sicherung');
       await page.waitForSelector('.diag-list .diag-row', { timeout: 10000 });
       const report = await rpc(page, 'app:diagnostics');
@@ -172,9 +191,9 @@ export async function run() {
       assert.equal(dom.groups.reduce((n, g) => n + g.rows.length, 0), flatChecks.length, 'rendered row total must match report checks');
       // Spot-check representative check values
       const versionCheck = flatChecks.find((c) => c.id === 'app-version');
-      assert.equal(versionCheck?.value, '1.0.0', `app-version check expected 1.0.0, got ${JSON.stringify(versionCheck)}`);
+      assert.equal(versionCheck?.value, '1.1.0', `app-version check expected 1.1.0, got ${JSON.stringify(versionCheck)}`);
       const appRows = dom.groups.find((g) => g.title === 'App')?.rows ?? [];
-      assert.ok(appRows.some((r) => r.label === 'App version' && r.value === '1.0.0'), 'App group should render App version 1.0.0');
+      assert.ok(appRows.some((r) => r.label === 'App version' && r.value === '1.1.0'), 'App group should render App version 1.1.0');
       const bridgeCheck = flatChecks.find((c) => c.id === 'bridge-status');
       assert.ok(bridgeCheck, 'bridge-status check missing');
       assert.match(bridgeCheck.value, /mode bridge/, `bridge check should report bridge mode: ${bridgeCheck.value}`);
@@ -204,7 +223,7 @@ export async function run() {
       assert.equal(await exportBtn.count(), 1, '„Diagnose-Paket exportieren“ button missing in System section');
       assert.equal(await exportBtn.isDisabled(), false, '„Diagnose-Paket exportieren“ should be enabled');
       assert.match((await content.innerText()).replace(/\s+/g, ' '), /Redigiertes ZIP-Paket/);
-      return `9 groups [${groupIds.join(', ')}] / ${flatChecks.length} rendered rows match app:systemCheck (labels, values, statuses); App version 1.0.0; bridge=${bridgeCheck.value}; rerun ok; auto-minimize toggle persisted true→false; Diagnose-Paket button present+enabled (not clicked)`;
+      return `9 groups [${groupIds.join(', ')}] / ${flatChecks.length} rendered rows match app:systemCheck (labels, values, statuses); App version 1.1.0; bridge=${bridgeCheck.value}; rerun ok; auto-minimize toggle persisted true→false; Diagnose-Paket button present+enabled (not clicked)`;
     });
 
     await log.step('log viewer shows lines from app.log', async () => {
@@ -276,11 +295,11 @@ export async function run() {
       return `OS autostart read as ${actual} (toggle aria-checked="${checked}"), left untouched`;
     });
 
-    await log.step('Über section: version 1.0.0, runtime versions, credits (no removed provider), disclaimer, license', async () => {
+    await log.step('Über section: version 1.1.0, runtime versions, credits (no removed provider), disclaimer, license', async () => {
       await settingsSection(page, 'Über');
       const txt = (await page.locator('.settings-content').innerText()).replace(/\s+/g, ' ');
       assert.match(txt, /GW Reforged Tool/);
-      assert.match(txt, /v?1\.0\.0/, 'About must show version 1.0.0');
+      assert.match(txt, /v?1\.1\.0/, 'About must show version 1.1.0');
       assert.doesNotMatch(txt, /1\.1\.1/, 'stale v1.1.1 must be gone');
       assert.match(txt, /Electron/);
       assert.match(txt, /Chromium/);
@@ -297,8 +316,8 @@ export async function run() {
         assert.ok(credits.some((c) => c.includes(name)), `credit "${name}" missing (${credits.join(' | ')})`);
       }
       const aboutVersions = (await page.locator('.about-versions').innerText()).replace(/\s+/g, ' ');
-      assert.match(aboutVersions, /Version\s+1\.0\.0/, `About version row: ${aboutVersions}`);
-      return `version v1.0.0, ${credits.length} credits (no removed provider), disclaimer + MIT license rendered`;
+      assert.match(aboutVersions, /Version\s+1\.1\.0/, `About version row: ${aboutVersions}`);
+      return `version v1.1.0, ${credits.length} credits (no removed provider), disclaimer + MIT license rendered`;
     });
 
     await log.step('no console errors / page errors', async () => {

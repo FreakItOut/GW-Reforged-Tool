@@ -28,13 +28,44 @@ export async function run() {
       return `visible=${info.visible} ${info.bounds.width}x${info.bounds.height} brand="${brand.replace(/\s+/g, ' ')}"`;
     });
 
-    await log.step('onboarding shown on fresh profile and dismissal persists', async () => {
+    await log.step('status cluster a11y (role=group) + status-dot[data-shape] values', async () => {
+      const cluster = page.locator('aside.sidebar .status-cluster');
+      assert.equal(await cluster.count(), 1, 'sidebar .status-cluster missing');
+      assert.equal(await cluster.getAttribute('role'), 'group', '.status-cluster must expose role=group');
+      assert.ok(((await cluster.getAttribute('aria-label')) ?? '').length > 0, '.status-cluster needs an aria-label');
+      const dots = await cluster.locator('.status-dot[data-shape]').evaluateAll((els) =>
+        els.map((e) => ({ shape: e.getAttribute('data-shape'), cls: e.className })),
+      );
+      assert.ok(dots.length >= 3, `expected >=3 status-dot[data-shape] dots, got ${dots.length}`);
+      const allowed = ['online', 'activity', 'warning', 'error', 'idle', 'accent'];
+      for (const d of dots) assert.ok(allowed.includes(d.shape), `invalid status-dot data-shape "${d.shape}" (${d.cls})`);
+      const rows = await cluster.locator('.status-row').count();
+      assert.equal(rows, 3, `expected 3 status rows (game/api/trade), got ${rows}`);
+      return `role=group aria-label="${await cluster.getAttribute('aria-label')}", ${dots.length} dots shapes=[${dots.map((d) => d.shape).join(', ')}]`;
+    });
+
+    await log.step('onboarding shown on fresh profile (checklist items + statuses) and dismissal persists', async () => {
+      const title = page.locator('#onboarding-title');
+      await title.waitFor({ state: 'visible', timeout: 5000 });
+      // Onboarding checklist: 3 items (game / gwtoolbox / bridge) with data-status ok|warn|neutral
+      const checklist = page.locator('[data-testid="onboarding-checklist"]');
+      await checklist.waitFor({ state: 'visible', timeout: 4000 });
+      assert.match((await checklist.innerText()).replace(/\s+/g, ' '), /\d+ von 3 bereit/);
+      const checks = await checklist.locator('[data-check]').evaluateAll((els) =>
+        els.map((e) => ({ id: e.getAttribute('data-check'), status: e.getAttribute('data-status'), text: (e.textContent ?? '').trim() })),
+      );
+      assert.deepEqual(checks.map((c) => c.id).sort(), ['bridge', 'game', 'gwtoolbox'], `checklist ids: ${checks.map((c) => c.id).join(',')}`);
+      for (const c of checks) {
+        assert.ok(['ok', 'warn', 'neutral'].includes(c.status), `checklist item ${c.id} has invalid data-status "${c.status}"`);
+        assert.ok(c.text.length > 5, `checklist item ${c.id} has no text`);
+      }
+      assert.ok(['ok', 'warn'].includes(checks.find((c) => c.id === 'game').status), 'game checklist item must be ok or warn on a fresh profile');
       const shown = await dismissOnboardingIfPresent(page);
       assert.equal(shown, true, 'first-run onboarding was not shown on a fresh userData dir');
       const cfg = readConfig(ctx.userData);
       assert.equal(cfg.window.onboardingDone, true);
       assert.equal(await page.locator('#onboarding-title').count(), 0);
-      return `onboardingDone=${cfg.window.onboardingDone}`;
+      return `checklist [${checks.map((c) => `${c.id}:${c.status}`).join(', ')}], onboardingDone=${cfg.window.onboardingDone}`;
     });
 
     await log.step('every nav item opens its view without error boundary / blank content', async () => {

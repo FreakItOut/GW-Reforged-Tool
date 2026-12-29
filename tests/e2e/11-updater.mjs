@@ -1,9 +1,9 @@
-// Flow 11 — Auto-Updater end-to-end (v1.0.0) against a local Node HTTP mock update server (127.0.0.1, random port).
+// Flow 11 — Auto-Updater end-to-end (v1.1.0) against a local Node HTTP mock update server (127.0.0.1, random port).
 // Real Electron app (out/, dev/unpackaged → installKind "dev"), fresh temp userData; covers custom manifest
 // feed: available v1.2.0 (notes + asset + relative URLs), save persistence (config.json update.feedUrl),
 // download progress (+1.5 s streaming hold for a real "downloading" capture), SHA-256 verify → downloaded,
 // dev install guard (disabled install button + hint, canInstall:false), checksum_mismatch (v1.2.1 → error,
-// no final file, .part removed), up_to_date (v1.0.0), invalid manifest URL validation in UI, feed reset,
+// no final file, .part removed), up_to_date (v1.1.0), invalid manifest URL validation in UI, feed reset,
 // optional informational default GitHub check. The install button is NEVER clicked; no Gw.exe is launched.
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -25,11 +25,12 @@ import {
   until,
   sleep,
   shot,
+  saveScreenshot,
   V10_SHOT_DIR,
   assert,
 } from './lib/harness.mjs';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const PAYLOAD_SIZE = 65536; // 64 KiB dummy .exe payload
 const FILE_120 = 'GW-Reforged-Tool-1.2.0-x64.exe';
 const FILE_121 = 'GW-Reforged-Tool-1.2.1-x64.exe';
@@ -43,7 +44,7 @@ const NOTES_120 = [
   '• Kompass-Karten kompakter',
 ].join('\n');
 const NOTES_121 = 'Wartungsupdate 1.2.1 – behebt ein Problem mit der Chat-Anzeige.';
-const NOTES_100 = 'Aktuelle Version 1.0.0 – ReforgedBridge, Auto-Updater, Chat und Inventar-Namen.';
+const NOTES_110 = 'Aktuelle Version 1.1.0 – ReforgedBridge, Auto-Updater, Chat und Inventar-Namen.';
 const PUBLISHED_120 = '2026-12-25T12:00:00.000Z';
 const PUBLISHED_121 = '2026-12-25T13:00:00.000Z';
 
@@ -81,11 +82,11 @@ async function startUpdateServer() {
       },
     },
     '/feeds/up-to-date.json': {
-      version: '1.0.0',
-      notes: NOTES_100,
+      version: '1.1.0',
+      notes: NOTES_110,
       publishedAt: PUBLISHED_120,
       assets: {
-        installer: { url: '/assets/GW-Reforged-Tool-1.0.0-x64.exe', sizeBytes: PAYLOAD_SIZE, sha256: shaOk },
+        installer: { url: '/assets/GW-Reforged-Tool-1.1.0-x64.exe', sizeBytes: PAYLOAD_SIZE, sha256: shaOk },
       },
     },
   };
@@ -132,7 +133,7 @@ async function startUpdateServer() {
       res.end(payloadBad);
       return;
     }
-    if (pathname === '/assets/GW-Reforged-Tool-1.2.0-portable.exe' || pathname === '/assets/GW-Reforged-Tool-1.0.0-x64.exe') {
+    if (pathname === '/assets/GW-Reforged-Tool-1.2.0-portable.exe' || pathname === '/assets/GW-Reforged-Tool-1.1.0-x64.exe') {
       res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': String(payloadOk.length), 'Cache-Control': 'no-store' });
       res.end(payloadOk);
       return;
@@ -294,11 +295,11 @@ export async function run() {
       assert.notEqual(mock.shaDecoy, mock.shaBadServed, 'decoy checksum must differ from the served 1.2.1 payload');
       assert.equal(mock.payloadOk.length, PAYLOAD_SIZE);
       mock.requests.length = 0; // only app traffic from here on
-      return `port=${mock.port}; feeds: available v1.2.0 (relative assets, sha256 ${mock.shaOk.slice(0, 16)}…), mismatch v1.2.1 (decoy sha256 ${mock.shaDecoy.slice(0, 16)}…), up-to-date v1.0.0; payload ${PAYLOAD_SIZE} B`;
+      return `port=${mock.port}; feeds: available v1.2.0 (relative assets, sha256 ${mock.shaOk.slice(0, 16)}…), mismatch v1.2.1 (decoy sha256 ${mock.shaDecoy.slice(0, 16)}…), up-to-date v1.1.0; payload ${PAYLOAD_SIZE} B`;
     });
 
     // ───────────────────────── Launch Electron ─────────────────────────
-    await log.step('launch Electron (fresh temp userData, dev/unpackaged) → Settings → Updates initial state (idle, v1.0.0 dev, defaults)', async () => {
+    await log.step('launch Electron (fresh temp userData, dev/unpackaged) → Settings → Updates initial state (idle, v1.1.0 dev, defaults)', async () => {
       ctx = await launchApp({ tag: 'updater' });
       const page = ctx.page;
       await waitReady(page);
@@ -308,6 +309,13 @@ export async function run() {
       assert.equal(vp.w, 1440);
       assert.equal(vp.h, 900);
 
+      // normal sidebar Settings click opens the default Appearance section (not forced to Updates)
+      await navTo(page, 'settings');
+      assert.equal(
+        (await page.locator('.settings-nav .settings-nav-item.is-active').innerText()).trim(),
+        'Darstellung',
+        'normal sidebar Settings click should open the default section',
+      );
       await openUpdates(page);
       const navItems = (await page.locator('.settings-nav .settings-nav-item').allInnerTexts()).map((s) => s.trim());
       assert.deepEqual(navItems, ['Darstellung', 'Benachrichtigungen', 'Autostart', 'Eigene API', 'System', 'Updates', 'Daten & Sicherung', 'Über']);
@@ -321,12 +329,12 @@ export async function run() {
       assert.deepEqual(badges, ['Bereit'], `status badge(s) on idle: ${badges.join(' | ')}`);
 
       // Version row + development kind badge
-      assert.equal((await page.locator('.updates-version-num').innerText()).trim(), 'v1.0.0');
+      assert.equal((await page.locator('.updates-version-num').innerText()).trim(), 'v1.1.0');
       assert.equal((await page.locator('.updates-version .badge').innerText()).trim(), 'Entwicklungsversion');
 
       // Config defaults (auto-check on, default repo, empty feed) + controls
       const cfg = readConfig(ctx.userData);
-      assert.deepEqual(cfg.update, { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' });
+      assert.deepEqual(cfg.update, { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false });
       const auto = page.locator('#update-auto-check');
       assert.equal(await auto.getAttribute('role'), 'switch');
       assert.equal(await auto.getAttribute('aria-checked'), 'true');
@@ -354,17 +362,92 @@ export async function run() {
       assert.equal(st.latestVersion, null);
       assert.equal(st.error, null);
       assert.equal(st.lastCheckedAt, null);
+      assert.equal(st.installOnQuit, false, 'update:status must mirror config.update.installOnQuit (default false)');
+      // installOnQuit toggle present, default off
+      const installQuitToggle = page.locator('button[role="switch"][data-testid="updates-install-on-quit"]');
+      assert.equal(await installQuitToggle.count(), 1, 'updates-install-on-quit switch missing');
+      assert.equal(await installQuitToggle.getAttribute('aria-label'), 'Update beim Beenden automatisch installieren');
+      assert.equal(await installQuitToggle.getAttribute('aria-checked'), 'false');
       // bootstrap included updateStatus (store already filled from app:bootstrap)
       const boot = await rpc(page, 'app:bootstrap');
       assert.equal(boot.updateStatus?.state, 'idle', 'app:bootstrap must include updateStatus');
       assert.equal(boot.updateStatus?.currentVersion, APP_VERSION);
       assert.equal(boot.updateStatus?.installKind, 'dev');
+      assert.equal(boot.updateStatus?.installOnQuit, false, 'bootstrap updateStatus must mirror installOnQuit');
 
       await captureUpdates(page, log, 'updates-01-idle-dark-1440x900', { scrollTo: null });
-      return `viewport ${vp.w}×${vp.h}; nav 8 sections incl. System (Updates active); idle "Noch nicht geprüft" badge "Bereit"; version v1.0.0 · Entwicklungsversion; autoCheck on; repo default; feedUrl ""; config.update defaults; bootstrap.updateStatus idle/dev`;
+      return `viewport ${vp.w}×${vp.h}; nav 8 sections incl. System (Updates active); idle "Noch nicht geprüft" badge "Bereit"; version v1.1.0 · Entwicklungsversion; autoCheck on; repo default; feedUrl ""; config.update defaults; bootstrap.updateStatus idle/dev`;
     });
 
     // ───────────────────────── Invalid manifest URL validation ─────────────────────────
+    await log.step('Updates comfort: installOnQuit toggle (default off) → config.update.installOnQuit=true + update:status mirror → survives page reload → toggle off again', async () => {
+      const page = ctx.page;
+      await openUpdates(page);
+      const toggle = page.locator('button[role="switch"][data-testid="updates-install-on-quit"]');
+      assert.equal(await toggle.count(), 1, 'updates-install-on-quit toggle missing');
+      assert.equal(await toggle.getAttribute('aria-label'), 'Update beim Beenden automatisch installieren');
+      assert.equal(await toggle.getAttribute('aria-checked'), 'false', 'installOnQuit must default to off');
+      assert.equal(readConfig(ctx.userData).update.installOnQuit, false);
+      await toggle.click();
+      await until(() => readConfig(ctx.userData).update.installOnQuit === true, { timeout: 5000, label: 'config.update.installOnQuit=true persisted' });
+      await until(async () => (await toggle.getAttribute('aria-checked')) === 'true', { timeout: 4000, label: 'installOnQuit toggle checked' });
+      // other update fields stay intact
+      assert.deepEqual(readConfig(ctx.userData).update, {
+        autoCheck: true,
+        feedUrl: '',
+        repo: 'FreakItOut/GW-Reforged-Tool',
+        installOnQuit: true,
+      });
+      await until(async () => (await rpc(page, 'update:getStatus')).installOnQuit === true, { timeout: 5000, label: 'update:getStatus mirror installOnQuit=true' });
+      // page reload → still checked + persisted
+      await page.reload();
+      await waitReady(page);
+      await openUpdates(page);
+      const toggleAfter = page.locator('button[role="switch"][data-testid="updates-install-on-quit"]');
+      await toggleAfter.waitFor({ state: 'visible', timeout: 6000 });
+      assert.equal(await toggleAfter.getAttribute('aria-checked'), 'true', 'installOnQuit toggle must be checked after reload');
+      assert.equal(readConfig(ctx.userData).update.installOnQuit, true);
+      assert.equal((await rpc(page, 'update:getStatus')).installOnQuit, true);
+      // toggle back off (default) for the exact-default assertions in later steps
+      await toggleAfter.click();
+      await until(() => readConfig(ctx.userData).update.installOnQuit === false, { timeout: 5000, label: 'config.update.installOnQuit=false persisted' });
+      await until(async () => (await toggleAfter.getAttribute('aria-checked')) === 'false', { timeout: 4000, label: 'installOnQuit toggle unchecked' });
+      assert.equal((await rpc(page, 'update:getStatus')).installOnQuit, false);
+      return 'default off; toggle on → config.update.installOnQuit=true (other fields intact) + update:status.installOnQuit=true; survived reload; toggled back off';
+    });
+
+    await log.step('Tray update-hint deep-link: main navigate("settings") opens Settings → Updates directly; normal sidebar Settings click keeps the last/default section', async () => {
+      const page = ctx.page;
+      await openUpdates(page);
+      await settingsSection(page, 'Darstellung');
+      assert.equal((await page.locator('.settings-nav .settings-nav-item.is-active').innerText()).trim(), 'Darstellung');
+      await navTo(page, 'dashboard');
+      // main broadcast('navigate', 'settings') → channel gw:event:navigate payload 'settings'
+      await ctx.electronApp.evaluate(({ BrowserWindow }) => {
+        const wins = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && !w.webContents.isDestroyed());
+        const win = wins.find((w) => !w.webContents.getURL().includes('#hud')) ?? wins[0];
+        win.webContents.send('gw:event:navigate', 'settings');
+      });
+      await page.waitForFunction(() => (document.querySelector('.topbar-view')?.textContent ?? '').trim() === 'Einstellungen', null, { timeout: 5000 });
+      await page.waitForSelector('.updates-panel', { timeout: 6000 });
+      assert.equal(
+        (await page.locator('.settings-nav .settings-nav-item.is-active').innerText()).trim(),
+        'Updates',
+        'navigate("settings") from main/tray must open Settings → Updates directly',
+      );
+      // normal sidebar navigation must NOT force Updates: pick Darstellung, leave, come back via sidebar
+      await settingsSection(page, 'Darstellung');
+      await navTo(page, 'dashboard');
+      await navTo(page, 'settings');
+      const activeNormal = (await page.locator('.settings-nav .settings-nav-item.is-active').innerText()).trim();
+      assert.equal(activeNormal, 'Darstellung', `normal sidebar Settings click must keep the last section, got "${activeNormal}"`);
+      assert.equal(await page.locator('.updates-panel').count(), 0, 'normal sidebar click must not force the Updates panel');
+      // return to Updates for the following manifest-validation step
+      await settingsSection(page, 'Updates');
+      await page.waitForSelector('.updates-panel', { timeout: 5000 });
+      return 'tray/deep-link navigate("settings") → topbar Einstellungen + active section Updates + .updates-panel; normal sidebar Settings click kept Darstellung (not forced to Updates)';
+    });
+
     await log.step('invalid manifest URL validation in UI (ftp scheme / garbage / >500 chars): inline error, invalid input styling, never persisted; valid-looking URL keeps hint', async () => {
       const page = ctx.page;
       const feedField = page.locator('.updates-source-grid .field').nth(1);
@@ -407,7 +490,7 @@ export async function run() {
       assert.match((await feedField.locator('.field-hint').innerText()).replace(/\s+/g, ' '), /Leer = GitHub-Release/);
       await input.press('Enter');
       await sleep(900);
-      assert.deepEqual(readConfig(ctx.userData).update, { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' });
+      assert.deepEqual(readConfig(ctx.userData).update, { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false });
       assert.equal(await page.locator('.updates-panel').getAttribute('data-update-state'), 'idle');
       return `ftp:// → "Bitte eine gültige http(s)-URL …" + is-invalid; "not a url" → same; 500+ chars → "Höchstens 500 Zeichen."; javascript: → invalid; empty → hint restored; config.update.feedUrl stayed "" through all; screenshot updates-02-invalid-url`;
     });
@@ -418,7 +501,7 @@ export async function run() {
       await openUpdates(page);
       await setFeedUrl(page, ctx.userData, mock.urls.available);
       assert.match((await page.locator('.updates-save-state').innerText()).trim(), /Gespeichert|Speichern/, 'save indicator should show saved/saving');
-      assert.deepEqual(readConfig(ctx.userData).update, { autoCheck: true, feedUrl: mock.urls.available, repo: 'FreakItOut/GW-Reforged-Tool' });
+      assert.deepEqual(readConfig(ctx.userData).update, { autoCheck: true, feedUrl: mock.urls.available, repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false });
       assert.equal(await page.locator('#update-manifest-url').inputValue(), mock.urls.available);
       await sleep(300);
       // changing the feed resets the previous result (still idle here) and schedules the auto-check; the manual click consumes it
@@ -461,7 +544,7 @@ export async function run() {
       assert.deepEqual((await statusCard.locator('.badge').allInnerTexts()).map((s) => s.trim()), ['Update verfügbar', 'Installer'], 'status + asset badges');
       assert.equal((await statusCard.locator('.updates-state-title').innerText()).trim(), 'Update verfügbar');
       assert.equal((await statusCard.locator('.updates-version-pill').innerText()).trim(), 'v1.2.0');
-      assert.equal((await statusCard.locator('.updates-versions-desc').innerText()).replace(/\s+/g, ' ').trim(), 'Installiert ist derzeit v1.0.0.');
+      assert.equal((await statusCard.locator('.updates-versions-desc').innerText()).replace(/\s+/g, ' ').trim(), 'Installiert ist derzeit v1.1.0.');
       assert.match((await statusCard.locator('.updates-published').innerText()).replace(/\s+/g, ' '), /Veröffentlicht: 25\. Dezember 2026/);
       const notesText = await statusCard.locator('.updates-notes-body').innerText();
       for (const line of ['Neue Funktionen in 1.2.0:', 'Chat-Overlay mit Kanal-Filtern', 'Inventar-Gegenstände mit Namen', 'Auto-Updater mit SHA-256-Prüfung', 'Fehlerbehebungen:', 'Kompass-Karten kompakter']) {
@@ -500,7 +583,7 @@ export async function run() {
       await captureUpdates(page, log, 'updates-05-available-dark-1280x800');
       await resizeMain(ctx, 1440, 900);
       await openUpdates(page);
-      return `feedUrl persisted; check → available: latest 1.2.0, notes (${NOTES_120.split('\n').length} lines), asset installer ${FILE_120} 64 KB sha256 ${mock.shaOk.slice(0, 16)}… url ${mock.expected.assetUrl120} (relative URL resolved); source custom; manifest fetched once (Accept application/json, UA GW-Reforged-Tool/1.0.0); no asset fetched; captured dark/light 1440 + dark 1280`;
+      return `feedUrl persisted; check → available: latest 1.2.0, notes (${NOTES_120.split('\n').length} lines), asset installer ${FILE_120} 64 KB sha256 ${mock.shaOk.slice(0, 16)}… url ${mock.expected.assetUrl120} (relative URL resolved); source custom; manifest fetched once (Accept application/json, UA GW-Reforged-Tool/1.1.0); no asset fetched; captured dark/light 1440 + dark 1280`;
     });
 
     // ───────────────────────── Download → progress → downloaded (dev) ─────────────────────────
@@ -533,7 +616,7 @@ export async function run() {
       // screenshot of the live progress state (fast path: no 350 ms pre-sleep)
       const dlInfo = await inspectView(page);
       const dlFile = path.join(V10_SHOT_DIR, 'updates-06-downloading-dark-1440x900.png');
-      await page.screenshot({ path: dlFile, animations: 'disabled' });
+      await saveScreenshot(page, dlFile);
       log.note(`v10 shot updates-06-downloading-dark-1440x900.png — state=downloading pct="${dlPct}" bytes="${dlBytes}" overflowX=${dlInfo.overflowX} offscreen=${dlInfo.offscreen.length} clipped=${dlInfo.clipped.length}`);
       assert.equal(dlInfo.overflowX, 0);
       assert.equal(dlInfo.offscreen.length, 0);
@@ -614,7 +697,7 @@ export async function run() {
       await setFeedUrl(page, ctx.userData, mock.urls.mismatch);
       // feed change resets the previous downloaded result and cleans stale downloads
       await waitState(page, 'idle', 5000);
-      assert.deepEqual(readConfig(ctx.userData).update, { autoCheck: true, feedUrl: mock.urls.mismatch, repo: 'FreakItOut/GW-Reforged-Tool' });
+      assert.deepEqual(readConfig(ctx.userData).update, { autoCheck: true, feedUrl: mock.urls.mismatch, repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false });
       assert.deepEqual(await listUpdatesDir(ctx.userData), [], 'previous verified download must be cleaned when the feed changes');
       assert.equal(await page.locator('#update-manifest-url').inputValue(), mock.urls.mismatch);
 
@@ -692,8 +775,8 @@ export async function run() {
       return `feed switch reset + cleaned old download; check → available 1.2.1 (sha256 decoy ${mock.shaDecoy.slice(0, 12)}…); download served payload sha256 ${mock.shaBadServed.slice(0, 12)}… → error checksum_mismatch; UI "SHA-256-Prüfsumme stimmt nicht überein – die Datei wurde verworfen…" + "Code: checksum_mismatch" + "Erneut prüfen"; updates/ empty (no final file, no .part); app.log records warning; captured dark/light 1440 + dark 1280`;
     });
 
-    // ───────────────────────── Up to date (v1.0.0) ─────────────────────────
-    await log.step('up-to-date manifest v1.0.0: feed switch → check → up_to_date (no asset, no download button, "Du bist auf dem neuesten Stand.")', async () => {
+    // ───────────────────────── Up to date (v1.1.0) ─────────────────────────
+    await log.step('up-to-date manifest v1.1.0: feed switch → check → up_to_date (no asset, no download button, "Du bist auf dem neuesten Stand.")', async () => {
       const page = ctx.page;
       const statusCard = page.locator('.updates-status-card');
       await setFeedUrl(page, ctx.userData, mock.urls.upToDate);
@@ -706,7 +789,7 @@ export async function run() {
 
       const st = await rpc(page, 'update:getStatus');
       assert.equal(st.state, 'up_to_date');
-      assert.equal(st.latestVersion, '1.0.0');
+      assert.equal(st.latestVersion, '1.1.0');
       assert.equal(st.currentVersion, APP_VERSION);
       assert.equal(st.source, 'custom');
       assert.equal(st.asset, null);
@@ -718,7 +801,7 @@ export async function run() {
 
       assert.deepEqual((await statusCard.locator('.badge').allInnerTexts()).map((s) => s.trim()), ['Aktuell']);
       assert.equal((await statusCard.locator('.updates-state-title').innerText()).trim(), 'Du bist auf dem neuesten Stand.');
-      assert.equal((await statusCard.locator('.updates-state-desc').innerText()).replace(/\s+/g, ' ').trim(), 'Version 1.0.0 ist die neueste verfügbare Version.');
+      assert.equal((await statusCard.locator('.updates-state-desc').innerText()).replace(/\s+/g, ' ').trim(), 'Version 1.1.0 ist die neueste verfügbare Version.');
       assert.equal(await page.locator('#update-download-btn').count(), 0, 'no download button when up to date');
       assert.equal(await page.locator('#update-install-btn').count(), 0, 'no install button when up to date');
       assert.equal(await statusCard.locator('.updates-notes').count(), 0, 'no notes/asset panel when up to date');
@@ -739,7 +822,7 @@ export async function run() {
       await captureUpdates(page, log, 'updates-15-up-to-date-dark-1280x800');
       await resizeMain(ctx, 1440, 900);
       await openUpdates(page);
-      return `check → up_to_date: latest 1.0.0 == current 1.0.0; badge "Aktuell", "Du bist auf dem neuesten Stand." / "Version 1.0.0 ist die neueste verfügbare Version."; asset null, no download/install button, updates/ empty; captured dark/light 1440 + dark 1280`;
+      return `check → up_to_date: latest 1.1.0 == current 1.1.0; badge "Aktuell", "Du bist auf dem neuesten Stand." / "Version 1.1.0 ist die neueste verfügbare Version."; asset null, no download/install button, updates/ empty; captured dark/light 1440 + dark 1280`;
     });
 
     // ───────────────────────── Restore feedUrl + informational GitHub check ─────────────────────────
@@ -748,7 +831,7 @@ export async function run() {
       await setFeedUrl(page, ctx.userData, '');
       await waitState(page, 'idle', 5000);
       assert.equal(await page.locator('#update-manifest-url').inputValue(), '');
-      assert.deepEqual(readConfig(ctx.userData).update, { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' });
+      assert.deepEqual(readConfig(ctx.userData).update, { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false });
       assert.equal((await page.locator('.updates-status-card .updates-state-title').innerText()).trim(), 'Noch nicht geprüft');
       assert.equal(await page.locator('#update-manifest-url').evaluate((el) => el.closest('.input-wrap')?.classList.contains('is-invalid')), false);
       assert.equal(await page.locator('.updates-meta-row').count(), 0, 'meta row (source/last checked) hidden after feed reset');
