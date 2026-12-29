@@ -1,5 +1,10 @@
 **Deutsch** · [English](README.en.md)
 
+[![CI](https://github.com/FreakItOut/GW-Reforged-Tool/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FreakItOut/GW-Reforged-Tool/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/FreakItOut/GW-Reforged-Tool)](https://github.com/FreakItOut/GW-Reforged-Tool/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%20x64-blue.svg)](docs/DEVOPS.md)
+
 # GW Reforged Tool
 
 **Der moderne Companion für Guild Wars Reforged (v1.0.0)** – Launcher, Mod-Manager, Live-Handel mit Alerts, saisonale Ereignisse, Build-Bibliothek mit echten Guild-Wars-Template-Codes, **eigene injizierte Live-API (ReforgedBridge)**, Fokus-HUD, GWToolbox-Plugin-Verwaltung, **Sprachauswahl direkt in der linken Sidebar (Deutsch/English)** und **Auto-Updater** in einer eigenständigen Desktop-App.
@@ -120,6 +125,7 @@ Hero mit Start/Stopp, Session-Timer und Preset-Auswahl, aktives Saisonereignis (
 - Prüft auf Wunsch automatisch (~5 s nach dem Start, nur packaged oder mit eigener Feed-URL) und manuell in den Einstellungen auf eine neuere Version; Quellen: **GitHub Releases** des konfigurierbaren Repos (Standard `FreakItOut/GW-Reforged-Tool`) oder eine **eigene `latest.json`-URL** (`feedUrl`).
 - Zeigt Notes, Version und Download-Fortschritt, prüft den Download per **SHA-256**, und installiert/startet neu: Installer über die Setup-Datei, Portable über einen entpackten Neustart (Bestätigungsdialog, detached Helper – das Ziel steht nur in der Umgebungsvariable `GW_UPDATE_TARGET`, nie in der Kommandozeile; gestartet wird literal via .NET `ProcessStartInfo`, daher auch für Pfade mit `[`/`]`, Leerzeichen, `&` oder `%` robust).
 - **Versions-Reset-Hinweis:** Da 1.0.0 unter 1.2.x sortiert, kann der Updater eine bestehende 1.2.x-Installation nicht herunterdatieren – einmalig manuell 1.0.0 installieren, danach laufen Updates wieder normal. Auch alte interne 1.0.0-Vorabstände (gleiche Versionsnummer) benötigen einmalig eine manuelle Installation.
+- **Beta-/Test-Kanal & Update-Format:** Ein Beta-/Test-Kanal ist ohne Codeänderung über die eigene `latest.json`-URL (`feedUrl`, z. B. Manifest eines Pre-Releases) möglich; leeres Feld = GitHub Releases. Updates sind immer vollständige Installer-/Portable-Downloads mit SHA-256-Prüfung – es gibt keine Delta-/Blockmap-Patches (die Blockmap wird nur als Metadatum mitgeliefert).
 - Ohne veröffentlichtes Release/Manifest erscheint eine klare Fehlermeldung (kein Crash); GitHub-Rate-Limits werden als Hinweis behandelt. Details: [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md).
 
 ### Wissen
@@ -144,6 +150,8 @@ Fertige Windows-x64-Builds liegen in [`release/`](release/) (unsigniert – Smar
 | `release\latest.json` | Update-Manifest v1.0.0 | 1.728 B | `C2304F0CC7CABDCD7060745732655FD1B85AF2249945BF2438BCB4BAF0CFA2A3` |
 
 **Auto-Update / Release:** [`release/latest.json`](release/latest.json) beschreibt Version, Notes und SHA-256 von Installer und Portable (`node scripts/make-update-manifest.mjs` erzeugt es). Veröffentlichung: GitHub-Release mit Tag `v1.0.0` (Repo `FreakItOut/GW-Reforged-Tool`) und Upload von Installer, Portable und `latest.json` (Blockmaps optional). Das Standard-Repo ist in den Einstellungen konfigurierbar (alternativ eine eigene Manifest-URL). Ohne veröffentlichtes Release/Manifest zeigt der Updater einen klaren Fehler. Unsigned → SmartScreen-Warnung; die Integrität sichert der SHA-256-Abgleich.
+
+**Release-Automatisierung & Prüfsummen:** Releases werden durch `.github/workflows/release.yml` gebaut/verpackt/verifiziert/attestiert und veröffentlicht (Dry-Run per `gh workflow run release.yml -f dry_run=true`); zu jedem Release gehören `SHA256SUMS.txt` (`<hex>  <dateiname>`) und `latest.json`. Prüfung z. B. mit `Get-FileHash <datei> -Algorithm SHA256` oder `sha256sum -c SHA256SUMS.txt`. Der aktuelle v1.0.0-Release wurde vor Einführung des Workflows manuell gebaut und veröffentlicht.
 
 Verifikation (`node scripts/verify-package.mjs`): **21 passed, 0 failed, 0 warnings** (inkl. `resources/bridge/*` byte-identisch zu `native/dist/win-x86` + PE-Architektur x86/x64, `refbridge.dll` = `1C13C4DB…C679` und `latest.json`-Hashes); `out/main/index.js` enthält `.portable`, `.dev`, den Resolver und die Portable-Shortcut-Cleanup-Logik, das Renderer-Bundle enthält `sidebar-language` und `nav.language`; Typecheck Exit 0, `npm test` **58 Dateien / 1029 Tests** (davon `tests/unit` 44/853, `tests/ui` 14/176), `npm run build` Exit 0; Portable-Smoke-Test (isoliertes `GW_REFORGED_USER_DATA`, 28.12.2026): App startet, `Starting GW Reforged Tool 1.0.0`, `Windows AppUserModelId: de.freakitout.gwreforgedtool.portable (packaged=true, portable=true)`, `Startup complete`, 0 ERROR-Zeilen; **Startmenü-Guard PASS**: `GW Reforged Tool.lnk` blieb unverändert (installierte EXE, stabile AUMID), der temporäre `GW Reforged Tool Portable.lnk` zeigte während des Laufs auf die Temp-EXE und wurde nach sauberem Beenden (graceful, Prozess endete selbst nach 1,2 s) entfernt, kein `Electron.lnk`. Messwerte, Build-Logs und Smoke-/Guard-Details stehen in [`docs/DEVOPS.md`](docs/DEVOPS.md).
 
@@ -193,6 +201,10 @@ Datenverzeichnis (Standard `%APPDATA%\GW Reforged Tool`): `config.json` (+`.bak`
 ### Dokumentation
 
 - [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) – Produktumfang, Nicht-Ziele, Abnahmekriterien
+- [`CHANGELOG.md`](CHANGELOG.md) – Versionshistorie und Änderungen
+- [`SECURITY.md`](SECURITY.md) – Sicherheitslücken melden (GitHub Private Vulnerability Reporting)
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) – Mitwirken, Entwicklung und Tests
+- [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) – Manuelle Release-Checks im echten Spiel
 - [`docs/BRIDGE_SPEC.md`](docs/BRIDGE_SPEC.md) – eigene injizierte API (Protokoll, Stufe 1+2, Umsetzungsstand)
 - [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md) – Auto-Updater (Feeds, Manifest-Schema, Status, Sicherheit, Versions-Reset)
 - [`native/README.md`](native/README.md) – Bridge-Architektur, GWCA-Mapping, Live-Test-Checkliste

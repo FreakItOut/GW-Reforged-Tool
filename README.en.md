@@ -1,5 +1,10 @@
 [Deutsch](README.md) · **English**
 
+[![CI](https://github.com/FreakItOut/GW-Reforged-Tool/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FreakItOut/GW-Reforged-Tool/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/FreakItOut/GW-Reforged-Tool)](https://github.com/FreakItOut/GW-Reforged-Tool/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Platform: Windows x64](https://img.shields.io/badge/Platform-Windows%20x64-blue.svg)](docs/DEVOPS.md)
+
 # GW Reforged Tool
 
 **The modern companion for Guild Wars Reforged (v1.0.0)** – launcher, mod manager, live trade with alerts, seasonal events, build library with real Guild Wars template codes, **own injected live API (ReforgedBridge)**, focus HUD, GWToolbox plugin management, **language selector directly in the left sidebar (Deutsch/English)** and **auto-updater** in a standalone desktop app.
@@ -120,6 +125,7 @@ Hero with start/stop, session timer and preset selector, active seasonal event (
 - Checks automatically if desired (~5 s after start, only packaged or with a custom feed URL) and manually in Settings for a newer version; sources: **GitHub Releases** of the configurable repo (default `FreakItOut/GW-Reforged-Tool`) or a **custom `latest.json` URL** (`feedUrl`).
 - Shows notes, version and download progress, verifies the download via **SHA-256**, and installs/restarts: installer via the setup file, portable via an extracted restart (confirm dialog, detached helper – the target is only in the environment variable `GW_UPDATE_TARGET`, never on the command line; started literally via .NET `ProcessStartInfo`, so robust for paths with `[`/`]`, spaces, `&` or `%`).
 - **Version-reset note:** because 1.0.0 sorts below 1.2.x, the updater cannot downgrade an existing 1.2.x installation – install 1.0.0 manually once, then updates work normally again. Old internal 1.0.0 pre-release builds (same version number) also need a one-time manual installation.
+- **Beta/test channel & update format:** a beta/test channel is possible without code changes via the custom `latest.json` URL (`feedUrl`, e.g. a pre-release manifest); empty field = GitHub Releases. Updates are always full installer/portable downloads with SHA-256 verification – there is no delta/blockmap patching (the blockmap is shipped as metadata only).
 - Without a published release/manifest a clear error appears (no crash); GitHub rate limits are treated as an info. Details: [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md).
 
 ### Knowledge
@@ -144,6 +150,8 @@ Finished Windows x64 builds are in [`release/`](release/) (unsigned – SmartScr
 | `release\latest.json` | Update manifest v1.0.0 | 1,728 B | `C2304F0CC7CABDCD7060745732655FD1B85AF2249945BF2438BCB4BAF0CFA2A3` |
 
 **Auto-update / release:** [`release/latest.json`](release/latest.json) describes version, notes and SHA-256 of installer and portable (`node scripts/make-update-manifest.mjs` generates it). Publishing: GitHub release with tag `v1.0.0` (repo `FreakItOut/GW-Reforged-Tool`) and upload of installer, portable and `latest.json` (blockmaps optional). The default repo can be configured in Settings (or use your own manifest URL). Without a published release/manifest the updater shows a clear error. Unsigned → SmartScreen warning; integrity is ensured by SHA-256 comparison.
+
+**Release automation & checksums:** releases are built/packaged/verified/attested and published by `.github/workflows/release.yml` (dry run via `gh workflow run release.yml -f dry_run=true`); every release includes `SHA256SUMS.txt` (`<hex>  <filename>`) and `latest.json`. Verify e.g. with `Get-FileHash <file> -Algorithm SHA256` or `sha256sum -c SHA256SUMS.txt`. The current v1.0.0 release was built and published manually before this workflow existed.
 
 Verification (`node scripts/verify-package.mjs`): **21 passed, 0 failed, 0 warnings** (incl. `resources/bridge/*` byte-identical to `native/dist/win-x86` + PE architecture x86/x64, `refbridge.dll` = `1C13C4DB…C679` and `latest.json` hashes); `out/main/index.js` contains `.portable`, `.dev`, the resolver and the portable shortcut cleanup logic, the renderer bundle contains `sidebar-language` and `nav.language`; typecheck exit 0, `npm test` **58 files / 1029 tests** (of which `tests/unit` 44/853, `tests/ui` 14/176), `npm run build` exit 0; portable smoke test (isolated `GW_REFORGED_USER_DATA`, 2026-12-28): app starts, `Starting GW Reforged Tool 1.0.0`, `Windows AppUserModelId: de.freakitout.gwreforgedtool.portable (packaged=true, portable=true)`, `Startup complete`, 0 ERROR lines; **Start Menu guard PASS**: `GW Reforged Tool.lnk` stayed unchanged (installed EXE, stable AUMID), the transient `GW Reforged Tool Portable.lnk` pointed to the temp EXE during the run and was removed after a clean exit (graceful, process ended by itself after 1.2 s), no `Electron.lnk`. Measurements, build logs and smoke/guard details are in [`docs/DEVOPS.md`](docs/DEVOPS.md).
 
@@ -193,6 +201,10 @@ Data directory (default `%APPDATA%\GW Reforged Tool`): `config.json` (+`.bak`), 
 ### Documentation
 
 - [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md) – product scope, non-goals, acceptance criteria
+- [`CHANGELOG.md`](CHANGELOG.md) – version history and changes
+- [`SECURITY.md`](SECURITY.md) – reporting security vulnerabilities (GitHub private vulnerability reporting)
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) – contributing, development and tests
+- [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) – manual release checks in the real game
 - [`docs/BRIDGE_SPEC.md`](docs/BRIDGE_SPEC.md) – own injected API (protocol, stage 1+2, implementation status)
 - [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md) – auto-updater (feeds, manifest schema, status, security, version reset)
 - [`native/README.md`](native/README.md) – bridge architecture, GWCA mapping, live test checklist

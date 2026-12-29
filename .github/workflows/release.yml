@@ -1,0 +1,174 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (default: v<package.json version>)'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Dry run (build, verify, attest and upload workflow artifacts; do not publish a GitHub release)'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & release (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref }}
+
+      - name: Setup Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Resolve version and tag
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = ''
+          if ('${{ github.ref_type }}' -eq 'tag') { $tag = '${{ github.ref_name }}' }
+          elseif ('${{ inputs.tag }}' -ne '') { $tag = '${{ inputs.tag }}' }
+          else { $tag = "v$version" }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Version: $version / Tag: $tag"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify icon assets are reproducible
+        run: node scripts/build-icons.mjs --check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit & integration tests
+        run: npm test
+
+      - name: Build (electron-vite)
+        run: npm run build
+
+      - name: Package installer + win-unpacked (NSIS)
+        run: npx electron-builder --win nsis --x64
+
+      - name: Package portable
+        run: npx electron-builder --win portable --x64 --config electron-builder.portable.yml
+
+      - name: Move portable artifact into release/
+        shell: pwsh
+        run: |
+          Move-Item -Force "release-portable\GW-Reforged-Tool-$env:VERSION-portable.exe" "release\GW-Reforged-Tool-$env:VERSION-portable.exe"
+          Remove-Item -Recurse -Force release-portable
+
+      - name: Verify packaged app (full mode)
+        run: node scripts/verify-package.mjs
+
+      - name: Generate release notes (ASCII latest.json notes + bilingual release body)
+        run: node scripts/release-notes.mjs --version $env:VERSION --tag $env:TAG --ascii-out release/latest-notes.txt --body-out release/release-body.md --release-dir release
+
+      - name: Generate release/latest.json
+        run: node scripts/make-update-manifest.mjs --notes-file release/latest-notes.txt
+
+      - name: Check release/latest.json
+        run: node scripts/make-update-manifest.mjs --check
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          node scripts/make-checksums.mjs --out release/SHA256SUMS.txt `
+            "release/GW-Reforged-Tool-$env:VERSION-x64.exe" `
+            "release/GW-Reforged-Tool-$env:VERSION-portable.exe" `
+            "release/GW-Reforged-Tool-$env:VERSION-x64.exe.blockmap" `
+            "release/latest.json"
+
+      - name: Check optional minisign secret
+        id: minisign
+        shell: pwsh
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          if ($env:MINISIGN_SECRET_KEY) { "HAS_MINISIGN=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          else { "HAS_MINISIGN=false" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+
+      - name: Sign SHA256SUMS.txt with minisign (optional, only when MINISIGN_SECRET_KEY is set)
+        if: env.HAS_MINISIGN == 'true'
+        shell: pwsh
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          if (-not (Get-Command minisign -ErrorAction SilentlyContinue)) {
+            Write-Warning 'minisign is not installed on the runner - skipping optional signature'
+            exit 0
+          }
+          $keyFile = Join-Path $env:RUNNER_TEMP 'minisign.key'
+          try {
+            [System.IO.File]::WriteAllText($keyFile, $env:MINISIGN_SECRET_KEY)
+            minisign -Sm release/SHA256SUMS.txt -s $keyFile
+          } finally {
+            Remove-Item -Force $keyFile -ErrorAction SilentlyContinue
+          }
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/GW-Reforged-Tool-*.exe
+            release/GW-Reforged-Tool-*.exe.blockmap
+
+      - name: Upload release workflow artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ env.VERSION }}
+          path: |
+            release/GW-Reforged-Tool-*.exe
+            release/GW-Reforged-Tool-*.exe.blockmap
+            release/latest.json
+            release/SHA256SUMS.txt
+            release/SHA256SUMS.txt.minisig
+            release/latest-notes.txt
+            release/release-body.md
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Dry-run summary
+        if: ${{ github.event_name != 'push' && inputs.dry_run != false }}
+        shell: pwsh
+        run: |
+          Write-Host 'Dry run: no GitHub release was published.'
+          Get-ChildItem release | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = @(
+            "release/GW-Reforged-Tool-$env:VERSION-x64.exe",
+            "release/GW-Reforged-Tool-$env:VERSION-portable.exe",
+            "release/GW-Reforged-Tool-$env:VERSION-x64.exe.blockmap",
+            "release/latest.json",
+            "release/SHA256SUMS.txt"
+          )
+          if (Test-Path release/SHA256SUMS.txt.minisig) { $files += 'release/SHA256SUMS.txt.minisig' }
+          gh release create $env:TAG --repo $env:GITHUB_REPOSITORY --title "GW Reforged Tool $env:TAG" --notes-file release/release-body.md @files

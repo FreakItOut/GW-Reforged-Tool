@@ -184,12 +184,34 @@ injected runtime info says so; else `'installer'` if `app.isPackaged`; else `'de
 
 ## 9. Devops / release integration
 
-- `scripts/make-update-manifest.mjs`: after packaging, read `package.json` version (1.1.0), `release/*`
-  artifacts, hashes, optional `--notes-file`, emit `release/latest.json` matching §2.1 manifest schema
-  (installer + portable assets with absolute GitHub release URLs or relative filenames? Use `--base-url
-  https://github.com/<repo>/releases/download/v<version>/` to build absolute URLs; default repo param).
-  Document upload: GitHub release tag `v1.1.0` with installer, portable, latest.json (and blockmap optional).
-- `docs/DEVOPS.md`: new section „Auto-Update-Kanal“ with manifest command + GitHub steps + caveat no code
-  signing / SHA-256 integrity + update flow tests.
-- Packaging version becomes **1.1.0** (artifact names `GW-Reforged-Tool-1.1.0-x64.exe` /
-  `GW-Reforged-Tool-1.1.0-portable.exe`); README/DEVOPS hashes updated.
+- `scripts/make-update-manifest.mjs`: after packaging, read `package.json` version, `release/*`
+  artifacts and hashes, optional `--notes-file`, emit `release/latest.json` matching §2.1 manifest schema
+  with absolute URLs under `https://github.com/<repo>/releases/download/v<version>/`. `--check` validates
+  the manifest against the files on disk.
+- `scripts/release-notes.mjs`: extracts the `## [<version>]` section from `CHANGELOG.md`, writes the
+  ASCII-only notes for `latest.json` (`--ascii-out`) and a bilingual GitHub release body with download
+  table, sizes and SHA-256 (`--body-out`).
+- `scripts/make-checksums.mjs`: writes a sorted `SHA256SUMS.txt` (`<hex>  <filename>`, lowercase hex,
+  two spaces) for the release assets.
+- `.github/workflows/release.yml`: triggered by `push` tags `v*` or manually via `workflow_dispatch`
+  (`tag` optional, `dry_run` default **true**). It runs typecheck, tests, build, both electron-builder
+  targets, full `verify-package.mjs`, generates `latest.json` + `SHA256SUMS.txt`, attests build
+  provenance and uploads workflow artifacts. Only a real tag push (or `dry_run=false`) creates the
+  GitHub release with installer, portable, blockmap, `latest.json` and `SHA256SUMS.txt` (plus optional
+  `SHA256SUMS.txt.minisig`).
+- Optional minisign signing: if the repository secret `MINISIGN_SECRET_KEY` is configured and
+  `minisign` is available on the runner, `SHA256SUMS.txt.minisig` is produced; otherwise the step is
+  skipped without failing.
+- `docs/DEVOPS.md` documents commands, hashes and platform caveats; the v1.0.0 release itself was built
+  and published manually before `release.yml` existed (see the final DEVOPS sections).
+
+## 10. Beta/test channel and update package format
+
+- **Beta/test channel without code changes:** set `update.feedUrl` (Settings → Updates → custom
+  manifest URL) to a prerelease `latest.json` (e.g. from a GitHub pre-release or a separate URL). The
+  updater downloads and verifies it exactly like the stable feed; leave the field empty to return to
+  GitHub Releases of `FreakItOut/GW-Reforged-Tool`.
+- **Full-package downloads only:** every update is a complete installer or portable executable download
+  whose SHA-256 is verified against `latest.json`. There is no delta/blockmap patching. The
+  `*.blockmap` file is emitted by electron-builder for tooling/metadata and is included in
+  `SHA256SUMS.txt`, but the updater never uses it to patch files.

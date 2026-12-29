@@ -3671,7 +3671,8 @@ awaits the Commander's separate GO). Details in the final report.
   zero legacy-word occurrences.
 - **Docs follow-up (after publication):** added `README.en.md` (complete English translation of
   `README.md`, identical links/screenshot table/download data) with a language switcher at the very top
-  of both files (`**Deutsch** · [English](README.en.md)` and `[Deutsch](README.md) · **English**`).
+  of both files: `README.md` starts with bold `Deutsch`, a middle dot and a link to `README.en.md`;
+  `README.en.md` starts with a link to `README.md`, a middle dot and bold `English`.
   This is a docs-only commit after the release: the release assets, `latest.json` and the `v1.0.0` tag
   (still on `fb1480dc691c3d300e24c5d1b5c326c9cfc0abb6`) are unchanged.
 - **CI (initial failure, resolved):** the first two CI runs

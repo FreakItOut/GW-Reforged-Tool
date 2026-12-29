@@ -1,0 +1,17 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "GitHub Discussions – Fragen & Ideen / Questions & ideas"
+    url: https://github.com/FreakItOut/GW-Reforged-Tool/discussions
+    about: "Stelle Fragen oder diskutiere Ideen / Ask questions or discuss ideas"
+  - name: "README (Deutsch)"
+    url: https://github.com/FreakItOut/GW-Reforged-Tool/blob/main/README.md
+    about: "Dokumentation, Features und Download (Deutsch)"
+  - name: "README (English)"
+    url: https://github.com/FreakItOut/GW-Reforged-Tool/blob/main/README.en.md
+    about: "Documentation, features and download (English)"
+  - name: "Support / Hilfe — CHANGELOG & Release Notes"
+    url: https://github.com/FreakItOut/GW-Reforged-Tool/releases
+    about: "Änderungen und bekannte Hinweise je Version / Changes and notes per version"
+  - name: "Security Policy – Schwachstelle vertraulich melden / Report a vulnerability privately"
+    url: https://github.com/FreakItOut/GW-Reforged-Tool/security/advisories/new
+    about: "Bitte Sicherheitslücken nicht öffentlich posten / Please do not post security issues publicly"

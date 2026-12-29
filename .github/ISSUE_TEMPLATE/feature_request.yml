@@ -1,0 +1,41 @@
+name: "Feature Request / Funktionswunsch"
+description: "Schlage eine neue Funktion oder Verbesserung vor / Suggest a new feature or improvement"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: "Idee / Idea"
+      description: "Was soll das Tool können? / What should the tool be able to do?"
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: "Anwendungsfall / Use case"
+      description: "Welches Problem löst es für dich? / Which problem does it solve for you?"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternativen / Alternatives"
+      description: "Gibt es bereits Workarounds? / Are there existing workarounds?"
+  - type: input
+    id: app-version
+    attributes:
+      label: "App-Version / App version (optional)"
+      placeholder: "1.0.0"
+  - type: textarea
+    id: additional
+    attributes:
+      label: "Weitere Hinweise / Additional context"
+      description: "Screenshots, Links, Beispiele / Screenshots, links, examples"
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: "Bestätigungen / Confirmations"
+      options:
+        - label: "Ich habe nach bestehenden Ideen in Issues/Discussions gesucht. / I searched existing issues/discussions."
+          required: true
