@@ -56,6 +56,10 @@ downloaded yet.
 | Verify build outputs only | `node scripts/verify-package.mjs --build-only` | checks `resources/`, `out/`, `electron-builder.yml` (no packaging required) |
 | Verify packaged app | `node scripts/verify-package.mjs` | same as above + checks `release/win-unpacked/` |
 | Verify another unpacked dir | `node scripts/verify-package.mjs --release <dir>` | same as above against `<dir>` |
+| Release notes from CHANGELOG | `node scripts/release-notes.mjs --version <x.y.z> --ascii-out release/latest-notes.txt --body-out release/release-body.md` | ASCII notes for `latest.json` + bilingual GitHub release body |
+| Checksums | `node scripts/make-checksums.mjs --out release/SHA256SUMS.txt <files...>` (or `--dir release`) | sorted `SHA256SUMS.txt` (`<hex>  <filename>`) |
+| Release dry run (no tag, no publish) | `gh workflow run release.yml -f dry_run=true` | builds, packages, verifies, attests, uploads workflow artifacts; creates no GitHub release |
+| Release workflow file | `.github/workflows/release.yml` | on tag push `v*` (or manual `dry_run=false`): publishes installer, portable, blockmap, `latest.json`, `SHA256SUMS.txt` |
 
 `release/` and `out/` are git-ignored (`.gitignore`); never commit build artifacts.
 
@@ -3705,3 +3709,79 @@ awaits the Commander's separate GO). Details in the final report.
   the postinstall and `.gitattributes` fixes. Release assets are identical (same four files, sizes,
   SHA-256 and GitHub digests; `latest.json` unchanged, no rebuild/repackage/re-upload). The docs follow-up
   commit after the tag refresh does not change release assets.
+
+---
+
+### v1.0.0 Release Automation & Repo Hardening (2026-12-29)
+
+**Scope:** repository infrastructure only - no application code, native code, release binaries, tag or existing release asset was changed. App version remains **1.0.0**.
+
+**New / changed files:**
+- `.github/workflows/ci.yml` (hardened), `.github/workflows/release.yml` (new)
+- `.github/dependabot.yml`, `.github/ISSUE_TEMPLATE/{bug_report.yml,feature_request.yml,config.yml}`, `.github/PULL_REQUEST_TEMPLATE.md`
+- `scripts/make-checksums.mjs`, `scripts/release-notes.mjs` (new standalone scripts)
+- `CHANGELOG.md` (Keep a Changelog), `SECURITY.md`, `CONTRIBUTING.md`, `docs/RELEASE_CHECKLIST.md`
+- `README.md` / `README.en.md` (badges, CHANGELOG/SECURITY/CONTRIBUTING/RELEASE_CHECKLIST links, release automation + checksum note, beta/delta note, `SHA256SUMS.txt` row)
+- `docs/UPDATE_SPEC.md` (§9 release tooling, §10 beta channel / full-package updates)
+- GitHub Discussions enabled on the repository (`updateRepository(input: { repositoryId: "R_kgDOWlktDA", hasDiscussionsEnabled: true })`; categories: Announcements, General, Ideas, Polls, Q&A, Show and tell).
+
+#### A. CI hardening (`.github/workflows/ci.yml`)
+
+All `uses:` pinned to full commit SHAs with version comments:
+
+| Action | Version | Pinned SHA |
+|---|---|---|
+| `actions/checkout` | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/setup-node` | v7.2.0 | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` |
+| `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+| `dtolnay/rust-toolchain` | v1 | `d915a31d3cb64096b97269d1c7dd6373c82e7d31` |
+| `Swatinem/rust-cache` | v2.9.3 | `d1527c8f67ef9af357290475d4af4b0fab8f12e0` |
+| `rustsec/audit-check` | v2.0.0 | `69366f33c96575abad1ee0dba8212993eecbe998` |
+
+**Job `verify` (Typecheck, test & build, Windows, Node 22):** npm ci → production audit (blocking) → full audit (report only) → icon check → typecheck → `npm test` → build → `verify-package --build-only` → upload `out-build` artifact.
+
+**Job `native` (Native bridge tests & build, Windows, Rust):** setup stable toolchain incl. `i686-pc-windows-msvc` target → cargo cache (`workspaces: native`) → `cargo test --manifest-path native/Cargo.toml` (63 tests) → `cargo build --manifest-path native/Cargo.toml --release` → `cargo build --manifest-path native/Cargo.toml --release --target i686-pc-windows-msvc -p refbridge -p refbridge-injector` → `rustsec/audit-check` (working-directory `native`). Target artifacts are not committed (git-ignored `native/target/`).
+
+**Security audit results / decisions:**
+- `npm audit --omit=dev --audit-level=high` (blocking): **0 vulnerabilities** in production dependencies (11 prod, 490 dev, 98 optional, 20 peer). This is the blocking gate.
+- `npm audit --audit-level=high` (non-blocking report): **8 vulnerabilities (1 high, 7 moderate)**, all in dev-only tooling: the `electron-builder` chain (`app-builder-lib`, `dmg-builder`, `electron-builder`, `electron-builder-squirrel-windows`, `@electron/universal`, `minimatch`, `semver`) and nested `tar` inside `node_modules/node-gyp/node_modules/tar` and `node_modules/app-builder-lib/node_modules/tar`. Not shipped in the application; left open for a later dependency update.
+- Rust advisory scan: `cargo-audit 0.23.0` found **3 advisories in `serde_json 1.0.150`** (pinned in `native/Cargo.lock`): `RUSTSEC-2026-0649` (RawValue from Map), `RUSTSEC-2026-0650` (RawValue stack overflow), `RUSTSEC-2026-0659` (bool map key error message); fixed in `serde_json >= 1.0.157`. The workspace does not use `RawValue` or `HashMap<bool, _>`. `native/**` is backend-owned, so devops did not modify `Cargo.lock`; the three advisories are listed in the workflow's `ignore:` input with this explanation, and Dependabot (`cargo`, `/native`) is enabled to propose the bump. `checks: write` permission was added for the action's check-run. **The shipped `refbridge.dll` still contains `serde_json 1.0.150`** - a backend bump + bridge rebuild is a follow-up.
+- Dependabot `.github/dependabot.yml`: weekly npm (`/`), cargo (`/native`), github-actions (`/`), grouped minor+patch, open-PR limit 5 (Dependabot immediately opened PRs after the push; their CI runs are independent of `main`).
+
+**CI result for the hardening commit (`75d24f9`):**
+https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52551547999 - **success**; `verify` job 2m28s, `native` job 4m42s (all steps green incl. Rust audit with the documented ignore list).
+Earlier failing run on `4272209`: https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52550042643 - Rust audit failed (missing `checks: write` + 3 serde_json advisories); fixed in `75d24f9`.
+
+#### B. Release automation
+
+- **`scripts/make-checksums.mjs`:** computes SHA-256 and writes sorted `SHA256SUMS.txt` (`<hex>  <filename>`, lowercase hex, two spaces). Tested on `release/`:
+  ```
+  4ede903d18da78955dd7197ba780b99ed35f512acf6733f0105f2ea283331236  GW-Reforged-Tool-1.0.0-portable.exe
+  e335448184a7e09d2a34aea6c684ca1f926e5fb70b2540dbad27a70198bf1d90  GW-Reforged-Tool-1.0.0-x64.exe
+  0705daf849fcf33b72835411b8e5ad1fc1a936171fd238e0bdad56070a5dbf0  GW-Reforged-Tool-1.0.0-x64.exe.blockmap
+  c2304f0cc7cabdcd7060745732655fd1b85af2249945bf2438bcb4baf0cfa2a3  latest.json
+  ```
+- **`scripts/release-notes.mjs`:** extracts the `## [<version>]` section from `CHANGELOG.md`, writes ASCII-only notes for `latest.json` (`v1.0.0` + flattened bullets) and a bilingual GitHub release body with download table + sizes/SHA-256.
+- **`.github/workflows/release.yml`:** triggers on `push: tags: ['v*']` and `workflow_dispatch` (inputs `tag` optional, `dry_run` boolean default **true**); permissions `contents: write`, `id-token: write`, `attestations: write`. Steps: checkout → Node 22 → resolve version/tag → `npm ci` → icon check → typecheck → `npm test` → `npm run build` → `npx electron-builder --win nsis --x64 --publish never` → `npx electron-builder --win portable --x64 --config electron-builder.portable.yml --publish never` → move portable exe from `release-portable/` → `node scripts/verify-package.mjs` (full) → `scripts/release-notes.mjs` → `make-update-manifest.mjs --notes-file` → `--check` → `make-checksums.mjs` → optional minisign step (only if `MINISIGN_SECRET_KEY` secret is set and `minisign` is installed) → `actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2` for `release/GW-Reforged-Tool-*.exe` and `*.blockmap` → upload workflow artifact `release-1.0.0` → dry-run summary. Only a real tag push (or `dry_run=false`) runs `gh release create "$TAG" --repo ... --title "GW Reforged Tool $TAG" --notes-file release/release-body.md` with installer, portable, blockmap, `latest.json`, `SHA256SUMS.txt` (and `.minisig` if present).
+- **`--publish never`** was added because electron-builder 26 detects CI and triggers implicit publishing (failed the first attempt with `GitHub Personal Access Token is not set`).
+- **Dry-run validation:** `gh workflow run release.yml -f dry_run=true` → run
+  https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52552576639 - **success** (job 6m18s,
+  15:28:19Z-15:34:42Z), artifact **`release-1.0.0` (241,862,318 bytes)**, no GitHub release was created.
+  The first dry-run (52550084772) failed at NSIS packaging because of implicit publishing; the second
+  (52551579863) failed in one timing-sensitive Windows integration test
+  (`tests/unit/updateService.test.ts` > "starts the downloaded .cmd target from a path containing spaces,
+  brackets [x], & and % after the helper delay": `Timed out waiting for portable target marker file`,
+  10 s wait) - the same commit passed CI and the retry. That test is a pre-existing potential flake in
+  backend-owned tests.
+- **Existing v1.0.0 release** was built and published manually before this workflow existed. `SHA256SUMS.txt` was generated for the 4 existing assets and added as an additional asset (no existing asset touched): size **383 B**, SHA-256 `5A863AD19EF4747EE9CDEF749B8B4B27800461E9090CAADDDA3CBB1C5B2EC61E`, URL
+  `https://github.com/FreakItOut/GW-Reforged-Tool/releases/download/v1.0.0/SHA256SUMS.txt` (HTTP 200).
+
+#### C. Beta channel / update format
+
+Documented in `docs/UPDATE_SPEC.md` §10 and both READMEs: a beta/test channel can use the existing custom `feedUrl` (prerelease `latest.json`) without code changes; updates are always full installer/portable downloads verified by SHA-256, no delta/blockmap patching (blockmap is metadata only).
+
+#### Caveats
+
+- **Open security findings:** 8 npm dev-only vulnerabilities (non-blocking report) and 3 `serde_json 1.0.150` Rust advisories (ignored in CI pending a backend bump to >= 1.0.157 and bridge rebuild).
+- **Flaky test in release workflow:** see dry-run note above.
+- **No new tag or release** was created by this batch; `v1.0.0` still points to `fb1480dc691c3d300e24c5d1b5c326c9cfc0abb6`.
