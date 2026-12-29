@@ -1,6 +1,7 @@
 import type {
   Locale,
   TradeMessage,
+  TradePricePoint,
   TradeQuoteAlert,
   TradeQuoteAlertDirection,
   TradeQuoteAlertEvent,
@@ -266,4 +267,137 @@ export function firstMatchingMessage(
     return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
   }
   return null;
+}
+
+/* ───────────────────────────── 7-day price trend (trade:priceHistory) ───────────────────────────── */
+
+/** History window requested from `trade:priceHistory` (backend allows 1–14 days, default 7). */
+export const PRICE_HISTORY_DAYS = 7;
+/** Upper bound of quote keys requested in one `trade:priceHistory` call (keeps requests bounded). */
+export const MAX_TREND_KEYS = 50;
+/** Background refresh cadence for trend data (history samples are recorded at most every 15 min). */
+export const PRICE_HISTORY_REFRESH_MS = 180_000;
+
+export interface PriceSeriesStats {
+  count: number;
+  first: number;
+  last: number;
+  min: number;
+  max: number;
+  median: number;
+  /** Percentage change first → last (null when the first price is not usable). */
+  deltaPct: number | null;
+}
+
+export interface SparklineGeometry {
+  /** SVG path for the price line ("M x y L x y …"). */
+  line: string;
+  /** Closed path under the line for a subtle area fill. */
+  area: string;
+  width: number;
+  height: number;
+  first: { x: number; y: number };
+  last: { x: number; y: number };
+}
+
+/** Keeps finite points with positive prices, ascending by time. */
+function validPricePoints(points: readonly TradePricePoint[] | null | undefined): TradePricePoint[] {
+  if (!Array.isArray(points)) return [];
+  const out: TradePricePoint[] = [];
+  for (const p of points) {
+    if (!p || typeof p !== 'object') continue;
+    const t = Number(p.t);
+    const price = Number(p.price);
+    if (!Number.isFinite(t) || !Number.isFinite(price) || price <= 0) continue;
+    out.push({ t, price });
+  }
+  out.sort((a, b) => a.t - b.t);
+  return out;
+}
+
+/**
+ * 7-day statistics for a price series: min / max / median, first → last delta in percent.
+ * Returns `null` when fewer than 2 valid points exist (the UI then shows "no history yet").
+ */
+export function priceSeriesStats(points: readonly TradePricePoint[] | null | undefined): PriceSeriesStats | null {
+  const pts = validPricePoints(points);
+  if (pts.length < 2) return null;
+  const prices = pts.map((p) => p.price).sort((a, b) => a - b);
+  const mid = Math.floor(prices.length / 2);
+  const median = prices.length % 2 === 1 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2;
+  const first = pts[0].price;
+  const last = pts[pts.length - 1].price;
+  const deltaPct = first > 0 ? ((last - first) / first) * 100 : null;
+  return {
+    count: pts.length,
+    first,
+    last,
+    min: prices[0],
+    max: prices[prices.length - 1],
+    median,
+    deltaPct,
+  };
+}
+
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/**
+ * SVG geometry for a small inline sparkline (viewBox `0 0 width height`). Time-proportional on X
+ * when timestamps span > 0 (falls back to even spacing); price scaled to the series min/max
+ * (flat series renders as a centered horizontal line). Returns `null` for fewer than 2 points.
+ */
+export function sparklineGeometry(
+  points: readonly TradePricePoint[] | null | undefined,
+  width = 120,
+  height = 32,
+  padding = 3,
+): SparklineGeometry | null {
+  const pts = validPricePoints(points);
+  if (pts.length < 2) return null;
+  const w = Number.isFinite(width) && width > 0 ? width : 120;
+  const h = Number.isFinite(height) && height > 0 ? height : 32;
+  const pad = Math.max(0, Math.min(Number.isFinite(padding) ? padding : 3, Math.min(w, h) / 2));
+  const innerW = w - pad * 2;
+  const innerH = h - pad * 2;
+  const prices = pts.map((p) => p.price);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const t0 = pts[0].t;
+  const tSpan = pts[pts.length - 1].t - t0;
+  const coords = pts.map((p, i) => {
+    const x = tSpan > 0 ? pad + ((p.t - t0) / tSpan) * innerW : pad + (i / (pts.length - 1)) * innerW;
+    const y = max === min ? pad + innerH / 2 : pad + (1 - (p.price - min) / (max - min)) * innerH;
+    return { x: round2(x), y: round2(y) };
+  });
+  const line = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x} ${c.y}`).join(' ');
+  const bottom = round2(h - pad);
+  const area = `${line} L${coords[coords.length - 1].x} ${bottom} L${coords[0].x} ${bottom} Z`;
+  return { line, area, width: w, height: h, first: coords[0], last: coords[coords.length - 1] };
+}
+
+/**
+ * Quote keys whose 7-day history is requested: watched keys present in the quote list (bounded to
+ * `limit`), or — when nothing is watched — the visible quote rows (bounded). Deduped, stable order.
+ */
+export function trendHistoryKeys(
+  watchlist: readonly string[] | null | undefined,
+  entryKeys: readonly string[] | null | undefined,
+  visibleKeys: readonly string[] | null | undefined,
+  limit: number = MAX_TREND_KEYS,
+): string[] {
+  const max = Math.max(0, Math.floor(Number.isFinite(limit) ? limit : MAX_TREND_KEYS));
+  if (max === 0) return [];
+  const present = new Set(entryKeys ?? []);
+  const watched = Array.from(new Set(watchlist ?? [])).filter((k) => present.has(k));
+  const source = watched.length > 0 ? watched : Array.from(new Set(visibleKeys ?? []));
+  return source.slice(0, max);
+}
+
+/** Formats a percentage delta with sign and locale number format ("+2,5 %", "−1,0 %" / "+2.5%"). */
+export function formatDeltaPct(deltaPct: number | null | undefined, locale: Locale): string {
+  if (deltaPct === null || deltaPct === undefined || !Number.isFinite(deltaPct)) return '–';
+  const sign = deltaPct > 0 ? '+' : deltaPct < 0 ? '-' : '';
+  const rounded = Math.round(Math.abs(deltaPct) * 10) / 10;
+  const num = formatNumber(rounded, locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return locale === 'de' ? `${sign}${num} %` : `${sign}${num}%`;
 }

@@ -28,10 +28,11 @@ import type {
   BridgeStatus,
   LiveCharacterInfo,
   LivePartyMember,
+  TraderQuoteEntry,
 } from '@shared/contracts';
 import { useAppStore } from '@renderer/store';
 import { useT, useLocale, type TranslationKey } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import {
   BRIDGE_ALL_CAPS,
   BRIDGE_CAPABILITY_KEYS,
@@ -51,6 +52,8 @@ import {
   visibleLiveCards,
 } from '@renderer/lib/live';
 import { useLiveProvider } from '@renderer/lib/useLive';
+import { formatGold } from '@renderer/lib/domain';
+import { valueInventory } from '@renderer/lib/valuation';
 import { formatNumber, formatPercent, formatRelativeTime, formatWhole } from '@renderer/lib/format';
 import { useClock } from '@renderer/lib/hooks';
 import { initials, profColorVar, profCombo, profName } from '@renderer/lib/professions';
@@ -63,8 +66,12 @@ import {
   SkillbarCard,
   SocialCard,
 } from '@renderer/components/LiveBridgeCards';
+import { localizeBackendError } from '@renderer/lib/errors';
 
 type Stufe1Snapshot = BridgeSnapshot;
+
+/** Stable empty quote list (avoids re-render loops when no trader snapshot is loaded). */
+const NO_QUOTE_ENTRIES: TraderQuoteEntry[] = [];
 
 function NoData({ text }: { text: string }) {
   return <div className="live-nodata">{text}</div>;
@@ -177,7 +184,7 @@ function BridgeSetup({
       }
       refreshSnapshot();
     } catch (err) {
-      pushToast({ kind: 'error', title: t('live.setup.bridge.injectFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('live.setup.bridge.injectFailed'), message: localizeBackendError(err, t) });
     } finally {
       setInjecting(false);
     }
@@ -187,7 +194,7 @@ function BridgeSetup({
     try {
       await rpc('app:openExternal', { url: BRIDGE_DOCS_URL });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -882,6 +889,8 @@ function InventoryCard({ snap }: { snap: Stufe1Snapshot }) {
   const inv = snap.inventory;
   // ReforgedBridge exposes named inventory items (capped and sanitised client-side).
   const items = normalizeInventoryItems(snap.inventoryItems) ?? [];
+  const quoteEntries = useAppStore((s) => s.trade?.quotes?.entries ?? NO_QUOTE_ENTRIES);
+  const valuation = useMemo(() => valueInventory(items, quoteEntries), [items, quoteEntries]);
   const [expanded, setExpanded] = useState(false);
   if (!inv && items.length === 0) {
     return (
@@ -912,6 +921,37 @@ function InventoryCard({ snap }: { snap: Stufe1Snapshot }) {
           <span className="mono">
             {inv.itemCount} {t('live.inventory.itemsShort')}
           </span>
+        </div>
+      )}
+      {items.length > 0 && (
+        <div
+          className="inv-valuation"
+          data-testid="inventory-valuation"
+          data-valued={valuation.valuedUnits}
+          data-total={valuation.totalUnits}
+        >
+          <div className="inv-valuation-head">
+            <span className="eyebrow">{t('live.valuation.title')}</span>
+            {valuation.valuedUnits > 0 ? (
+              <span
+                className="mono inv-valuation-total"
+                title={t('live.valuation.totalTitle', { gold: formatNumber(valuation.totalGold, locale) })}
+              >
+                {formatGold(valuation.totalGold)}
+              </span>
+            ) : (
+              <span className="inv-valuation-empty">{t('live.valuation.none')}</span>
+            )}
+          </div>
+          <div className="inv-valuation-meta">
+            <span className="inv-valuation-count">
+              {t('live.valuation.count', {
+                valued: formatNumber(valuation.valuedUnits, locale),
+                total: formatNumber(valuation.totalUnits, locale),
+              })}
+            </span>
+            <span className="inv-valuation-note tiny dim">{t('live.valuation.note')}</span>
+          </div>
         </div>
       )}
       {items.length > 0 && (
@@ -1041,7 +1081,7 @@ export function LiveView() {
       const snap = await rpc('bridge:rescan');
       setBridgeSnapshot(snap);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setRescanning(false);
     }
@@ -1056,7 +1096,7 @@ export function LiveView() {
       if (next && !res.open) pushToast({ kind: 'warning', title: t('live.hud.unavailable') });
       else if (res.open) pushToast({ kind: 'success', title: t('live.hud.opened') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setHudBusy(false);
     }
@@ -1109,7 +1149,7 @@ export function LiveView() {
               });
             }
           } catch (err) {
-            pushToast({ kind: 'error', title: t('live.character.switchFailed'), message: errorMessage(err) });
+            pushToast({ kind: 'error', title: t('live.character.switchFailed'), message: localizeBackendError(err, t) });
           } finally {
             setSwitching(null);
           }
@@ -1266,3 +1306,5 @@ export function LiveView() {
     </div>
   );
 }
+
+export default LiveView;

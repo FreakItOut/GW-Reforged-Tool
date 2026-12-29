@@ -25,7 +25,7 @@ import {
 import type { BridgeSnapshot, GameInstallSource, TradeMessage } from '@shared/contracts';
 import { useAppStore } from '@renderer/store';
 import { useT, useLocale, type TranslationKey } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import {
   formatClock,
   formatDate,
@@ -46,7 +46,7 @@ import { eventCategoryLabel } from '@renderer/lib/events';
 import { motifKindForEvent, EventMotif } from '@renderer/components/EventMotif';
 import { useClock } from '@renderer/lib/hooks';
 import { useGameControl, useSessionSeconds } from '@renderer/lib/useGame';
-import { localizeModError } from '@renderer/lib/errors';
+import { localizeModError, localizeBackendError } from '@renderer/lib/errors';
 import { gameDirChangeInfo } from '@renderer/lib/mods';
 import { safeTradeIntent } from '@renderer/lib/domain';
 import { Badge, Button, Card, EmptyState, ProgressBar, SectionHeader, Select, StatTile, cx } from '@renderer/components/ui';
@@ -154,7 +154,7 @@ function LaunchHero({ stats }: { stats: ReturnType<typeof computePlaytimeStats> 
       const cfg = await rpc('config:update', { game: { activePresetId: value || null } });
       setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -460,7 +460,7 @@ function LiveCard() {
       const snap = await rpc('bridge:rescan');
       setBridgeSnapshot(snap);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setBusy(false);
     }
@@ -770,7 +770,7 @@ function ModLoadoutCard() {
         pushToast({ kind: 'error', title: t('mods.applyFailed'), message: localizeModError(res.error, t) });
       }
     } catch (err) {
-      pushToast({ kind: 'error', title: t('mods.applyFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('mods.applyFailed'), message: localizeBackendError(err, t) });
     } finally {
       setApplying(false);
     }
@@ -1019,3 +1019,4 @@ export function DashboardView() {
   );
 }
 
+export default DashboardView;

@@ -19,7 +19,7 @@ import type { BuildAttribute, BuildCatalog, BuildInput, BuildRecord, CatalogAttr
 import { validateBuildInput } from '@shared/domain/buildValidation';
 import { useAppStore } from '@renderer/store';
 import { useT, useLocale } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import {
   MAX_ATTRIBUTE_POINTS,
   MAX_RANK,
@@ -34,7 +34,7 @@ import { formatRelativeTime } from '@renderer/lib/format';
 import { useClock, useOnClickOutside } from '@renderer/lib/hooks';
 import { useLiveProvider } from '@renderer/lib/useLive';
 import { profColorVar, profCombo } from '@renderer/lib/professions';
-import { localizeBuildError } from '@renderer/lib/errors';
+import { localizeBuildError, localizeBackendError } from '@renderer/lib/errors';
 import { SkillIcon } from '@renderer/components/SkillIcon';
 import { Modal } from '@renderer/components/Modal';
 import {
@@ -953,7 +953,7 @@ export function BuildsView() {
       }
       pushToast({ kind: 'success', title: t('builds.saved'), message: savedRec.name });
     } catch (err) {
-      const msg = errorMessage(err);
+      const msg = localizeBackendError(err, t);
       setSaveError(msg);
       pushToast({ kind: 'error', title: t('builds.saveFailed'), message: msg });
     } finally {
@@ -1042,7 +1042,7 @@ export function BuildsView() {
         pushToast({ kind: 'error', title: t('builds.apply.failed'), message: msg });
       }
     } catch (err) {
-      pushToast({ kind: 'error', title: t('builds.apply.failed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('builds.apply.failed'), message: localizeBackendError(err, t) });
     } finally {
       setApplying(false);
     }
@@ -1647,3 +1647,5 @@ export function BuildsView() {
     </div>
   );
 }
+
+export default BuildsView;

@@ -91,6 +91,8 @@ export interface UpdateServiceOptions {
   /** Auto-check delay after start/config enable (default 5000 ms). */
   minAutoCheckDelayMs?: number;
   autoCheckDelayMs?: number;
+  /** Background re-check interval while running (default 24 h). */
+  autoCheckIntervalMs?: number;
   /** Feed/manifest request timeout (default 10 000 ms). */
   fetchTimeoutMs?: number;
   feedTimeoutMs?: number;
@@ -120,7 +122,34 @@ export const DEFAULT_UPDATE_CONFIG: Readonly<UpdateConfig> = Object.freeze({
   autoCheck: true,
   feedUrl: '',
   repo: 'FreakItOut/GW-Reforged-Tool',
+  installOnQuit: false,
 });
+
+/** Background auto-check interval while the app stays running (24 h). */
+export const AUTO_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Pure gate for `update.installOnQuit`: only true when the option is enabled, the updater is in
+ * the `downloaded` state with a verified downloadable asset for this runtime kind, a downloaded
+ * path is present and the asset carries a well-formed SHA-256. The actual install path
+ * (`UpdateService.install`) re-hashes the file and refuses mismatches, so this gate never bypasses
+ * verification.
+ */
+export function shouldInstallUpdateOnQuit(input: {
+  installOnQuit?: boolean;
+  status?: Pick<UpdateStatus, 'state' | 'canInstall' | 'asset' | 'downloadedPath'> | null;
+  installKind?: UpdateAssetKind | 'dev' | null;
+}): boolean {
+  if (input.installOnQuit !== true) return false;
+  const status = input.status;
+  if (!status || status.state !== 'downloaded' || status.canInstall !== true) return false;
+  if (typeof status.downloadedPath !== 'string' || status.downloadedPath.trim().length === 0) return false;
+  const asset = status.asset;
+  if (!asset || typeof asset.sha256 !== 'string' || !SHA256_RE.test(asset.sha256)) return false;
+  if (input.installKind === 'dev') return false;
+  if (input.installKind && asset.kind !== input.installKind) return false;
+  return true;
+}
 
 export const UPDATE_ERRORS = Object.freeze({
   network: (detail: string): string => `network: ${detail}`,
@@ -404,7 +433,9 @@ function normalizeUpdateConfig(raw: unknown): UpdateConfig {
   const autoCheck = typeof rec.autoCheck === 'boolean' ? rec.autoCheck : DEFAULT_UPDATE_CONFIG.autoCheck;
   const feedUrl = typeof rec.feedUrl === 'string' ? rec.feedUrl.trim() : DEFAULT_UPDATE_CONFIG.feedUrl;
   const repo = typeof rec.repo === 'string' ? rec.repo.trim() : DEFAULT_UPDATE_CONFIG.repo;
-  return { autoCheck, feedUrl, repo };
+  const installOnQuit =
+    typeof rec.installOnQuit === 'boolean' ? rec.installOnQuit : DEFAULT_UPDATE_CONFIG.installOnQuit === true;
+  return { autoCheck, feedUrl, repo, installOnQuit };
 }
 
 function feedKeyOf(config: UpdateConfig): string {
@@ -730,6 +761,7 @@ export class UpdateService {
   private readonly progressThrottleMs: number;
   private readonly maxDownloadBytes: number;
   private readonly autoCheckDelayMs: number;
+  private readonly autoCheckIntervalMs: number;
   private readonly installerQuitDelayMs: number;
   private readonly portableQuitDelayMs: number;
   private readonly spawnTimeoutMs: number;
@@ -756,6 +788,7 @@ export class UpdateService {
   private downloadAbort: AbortController | null = null;
   private autoCheckTimer: NodeJS.Timeout | null = null;
   private autoCheckGen = 0;
+  private autoCheckSleepPending = false;
   private quitTimer: NodeJS.Timeout | null = null;
   private quitGen = 0;
 
@@ -788,6 +821,7 @@ export class UpdateService {
       0,
       options.minAutoCheckDelayMs ?? options.autoCheckDelayMs ?? AUTO_CHECK_DELAY_MS,
     );
+    this.autoCheckIntervalMs = this.positive(options.autoCheckIntervalMs, AUTO_CHECK_INTERVAL_MS);
     const sharedQuitDelay = options.quitDelayMs;
     this.installerQuitDelayMs = Math.max(
       0,
@@ -871,12 +905,15 @@ export class UpdateService {
     if (this.disposed) return;
     const previous = this.lastUpdateConfig;
     const sync = this.syncConfig();
+    const installOnQuitChanged =
+      (previous.installOnQuit === true) !== (sync.config.installOnQuit === true);
     // While the installer has been launched the app is quitting: store config only, never reset
     // the status, delete the update file or schedule another check.
     if (this.status.state === 'installing') {
       this.clearAutoCheckTimer();
       return;
     }
+    if (installOnQuitChanged) this.emitStatus();
     const autoCheckToggledOn = !previous.autoCheck && sync.config.autoCheck;
     if (!sync.config.autoCheck) {
       this.clearAutoCheckTimer();
@@ -896,6 +933,7 @@ export class UpdateService {
       ...this.status,
       currentVersion: this.resolveCurrentVersion(),
       installKind,
+      installOnQuit: this.lastUpdateConfig.installOnQuit === true,
       asset: this.status.asset ? { ...this.status.asset } : null,
       download: this.status.download ? { ...this.status.download } : null,
     };
@@ -932,6 +970,7 @@ export class UpdateService {
     this.checkPromise = promise;
     void promise.finally(() => {
       if (this.checkPromise === promise) this.checkPromise = null;
+      this.maybeScheduleNextAutoCheck();
     });
     return promise;
   }
@@ -986,6 +1025,40 @@ export class UpdateService {
 
   /** Alias kept for callers that prefer the explicit name. */
   installUpdate(): Promise<ModActionResult> {
+    return this.install();
+  }
+
+  /**
+   * True when quitting should launch the update installer instead of exiting normally:
+   * `update.installOnQuit === true` AND the updater holds a downloaded, verified update that can
+   * be installed by this runtime kind. Never bypasses the SHA-256 re-check inside `install()`.
+   */
+  shouldInstallOnQuit(): boolean {
+    if (this.disposed) return false;
+    let installOnQuit = this.lastUpdateConfig.installOnQuit === true;
+    try {
+      installOnQuit = this.syncConfig().config.installOnQuit === true;
+    } catch {
+      /* keep last known value */
+    }
+    if (!installOnQuit) return false;
+    const status = this.getStatus();
+    return shouldInstallUpdateOnQuit({
+      installOnQuit,
+      status,
+      installKind: status.installKind,
+    });
+  }
+
+  /**
+   * Install-on-quit entry point: when eligible, delegates to the existing `install()` flow
+   * (re-verifies SHA-256, launches installer/relaunch helper and schedules quit). Otherwise
+   * returns `{ ok: false }` without touching anything.
+   */
+  installOnQuit(): Promise<ModActionResult> {
+    if (!this.shouldInstallOnQuit()) {
+      return Promise.resolve({ ok: false, error: 'No verified downloaded update' });
+    }
     return this.install();
   }
 
@@ -1121,6 +1194,7 @@ export class UpdateService {
       source: 'none',
       canInstall: false,
       installKind: this.resolveInstallKind(),
+      installOnQuit: this.lastUpdateConfig.installOnQuit === true,
     };
   }
 
@@ -1140,7 +1214,10 @@ export class UpdateService {
 
   // ── auto-check scheduling ─────────────────────────────────────────────────
 
-  private scheduleAutoCheck(): void {
+  private scheduleAutoCheck(
+    delayMs: number = this.autoCheckDelayMs,
+    useSleepHook = true,
+  ): void {
     this.clearAutoCheckTimer();
     if (this.disposed || !this.started) return;
     if (!this.isAutoCheckEligible(this.lastUpdateConfig)) return;
@@ -1148,28 +1225,51 @@ export class UpdateService {
     const run = (): void => {
       if (gen !== this.autoCheckGen || this.disposed || !this.started) return;
       this.autoCheckTimer = null;
+      this.autoCheckSleepPending = false;
       if (!this.isAutoCheckEligible(this.lastUpdateConfig)) return;
+      // `check()` clears the pending timer and, once it settles, calls
+      // `maybeScheduleNextAutoCheck()` which re-arms the next 24 h background check.
       void this.check().catch((err) => {
         this.logger?.warn('Automatic update check failed', sanitizeErrorText(err));
       });
     };
-    if (typeof this.options.sleep === 'function') {
+    if (useSleepHook && typeof this.options.sleep === 'function') {
+      this.autoCheckSleepPending = true;
       const sleepFn = this.options.sleep;
       void Promise.resolve()
-        .then(() => sleepFn(this.autoCheckDelayMs))
+        .then(() => sleepFn(delayMs))
         .then(run)
         .catch((err) => {
+          this.autoCheckSleepPending = false;
           this.logger?.warn('Automatic update check scheduling failed', sanitizeErrorText(err));
         });
       return;
     }
-    const timer = setTimeout(run, this.autoCheckDelayMs);
+    const timer = setTimeout(run, delayMs);
     timer.unref?.();
     this.autoCheckTimer = timer;
   }
 
+  /**
+   * After every settled check, re-arm the next background check (24 h) when auto-check is enabled
+   * and eligible, unless one is already scheduled or an install is in progress. Manual checks do
+   * not overlap: the next run is only scheduled after the previous check promise settled, and a
+   * pending timer makes `check()` single-flight.
+   */
+  private maybeScheduleNextAutoCheck(): void {
+    if (this.disposed || !this.started) return;
+    if (this.checkPromise || this.autoCheckTimer || this.autoCheckSleepPending) return;
+    if (this.status.state === 'installing') return;
+    if (!this.isAutoCheckEligible(this.lastUpdateConfig)) return;
+    // The follow-up always uses a real (unref'd) timer, even when the initial-delay `sleep`
+    // hook is injected: an instantly-resolving sleep stub must not spin a hot loop. Tests that
+    // exercise periodic checks pass a short `autoCheckIntervalMs`.
+    this.scheduleAutoCheck(this.autoCheckIntervalMs, false);
+  }
+
   private clearAutoCheckTimer(): void {
     this.autoCheckGen += 1;
+    this.autoCheckSleepPending = false;
     if (this.autoCheckTimer) {
       clearTimeout(this.autoCheckTimer);
       this.autoCheckTimer = null;

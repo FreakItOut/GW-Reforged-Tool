@@ -1445,6 +1445,12 @@
   margin-top: 2px;
   color: var(--warning);
 }
+/* Multi-line notes (e.g. the "Problem melden" summary) keep their line breaks and wrap long paths. */
+.confirm-note span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 .confirm-actions {
   display: flex;
   justify-content: flex-end;
@@ -1455,7 +1461,9 @@
 /* ---------- Onboarding ---------- */
 .onboarding-modal {
   padding: 28px 28px 24px;
-  overflow: hidden;
+  /* Vertical scrolling stays enabled when the first-steps checklist makes the content taller than the viewport. */
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .onboarding-modal::before {
   content: '';
@@ -1503,6 +1511,85 @@
   color: var(--text-2);
   margin-bottom: 18px;
 }
+/* First-steps checklist (traffic light + shape icons, never color alone) */
+.onboarding-checklist {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border-faint);
+  background: color-mix(in srgb, var(--bg-surface-2) 55%, transparent);
+  min-width: 0;
+}
+.onboarding-checklist-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.onboarding-checklist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.onboarding-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-faint);
+  min-width: 0;
+}
+.onboarding-check-item {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+}
+.onboarding-check-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.onboarding-check-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 18px;
+  min-width: 0;
+}
+.onboarding-check-status {
+  display: inline-flex;
+  flex: none;
+  color: var(--tone, var(--text-3));
+}
+.onboarding-check-detail {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--text-3);
+  margin-top: 1px;
+}
+.onboarding-check-action {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.onboarding-check-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .onboarding-features {
   position: relative;
   display: flex;

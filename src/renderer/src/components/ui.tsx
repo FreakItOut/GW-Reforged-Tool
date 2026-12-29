@@ -173,6 +173,8 @@ export function Badge({
   className,
   mono,
   title,
+  testId,
+  dataStatus,
 }: {
   tone?: BadgeTone;
   children?: ReactNode;
@@ -181,9 +183,13 @@ export function Badge({
   className?: string;
   mono?: boolean;
   title?: string;
+  /** Optional stable E2E hook rendered as `data-testid` on the badge. */
+  testId?: string;
+  /** Optional status value rendered as `data-status` (e.g. verification badges). */
+  dataStatus?: string;
 }) {
   return (
-    <span className={cx('badge', `badge-${tone}`, mono && 'mono', className)} title={title}>
+    <span className={cx('badge', `badge-${tone}`, mono && 'mono', className)} title={title} data-testid={testId} data-status={dataStatus}>
       {dot && <span className="badge-dot" aria-hidden="true" />}
       {icon && <span className="badge-icon">{icon}</span>}
       {children}
@@ -205,14 +211,17 @@ export interface ToggleProps {
   size?: 'sm' | 'md';
   hideLabel?: boolean;
   id?: string;
+  /** Optional stable E2E hook rendered as `data-testid` on the switch button. */
+  testId?: string;
 }
 
-export function Toggle({ checked, onChange, label, disabled, size = 'md', hideLabel, id }: ToggleProps) {
+export function Toggle({ checked, onChange, label, disabled, size = 'md', hideLabel, id, testId }: ToggleProps) {
   return (
     <button
       type="button"
       role="switch"
       id={id}
+      data-testid={testId}
       aria-checked={checked}
       aria-label={hideLabel ? label : undefined}
       title={label}
@@ -246,6 +255,7 @@ export function Segmented<T extends string>({
   size = 'md',
   className,
   stretch,
+  testId,
 }: {
   options: SegmentedOption<T>[];
   value: T;
@@ -254,14 +264,22 @@ export function Segmented<T extends string>({
   size?: 'sm' | 'md';
   className?: string;
   stretch?: boolean;
+  /** Optional stable E2E hook rendered as `data-testid` on the group (buttons carry `data-value`). */
+  testId?: string;
 }) {
   return (
-    <div className={cx('segmented', `segmented-${size}`, stretch && 'segmented-stretch', className)} role="group" aria-label={ariaLabel}>
+    <div
+      className={cx('segmented', `segmented-${size}`, stretch && 'segmented-stretch', className)}
+      role="group"
+      aria-label={ariaLabel}
+      data-testid={testId}
+    >
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           className={cx('segmented-item', value === o.value && 'is-active')}
+          data-value={o.value}
           aria-pressed={value === o.value}
           disabled={o.disabled}
           title={o.title}

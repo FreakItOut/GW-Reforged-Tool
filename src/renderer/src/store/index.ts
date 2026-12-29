@@ -204,6 +204,11 @@ export interface AppState {
   setSystemDark: (dark: boolean) => void;
   tick: () => void;
   navigate: (view: ViewId) => void;
+  /**
+   * Navigation requested from main (tray update hint / notification click). Like `navigate`, but
+   * `'settings'` opens the Updates sub-section directly (tray "Update available" hint).
+   */
+  navigateFromMain: (view: ViewId) => void;
 
   setGameStatus: (status: GameStatus) => void;
   setGameInstall: (install: GameInstallInfo) => void;
@@ -348,6 +353,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
   navigate: (view) => {
     if (!isViewId(view)) return;
     set({ activeView: view, paletteOpen: false, notifOpen: false });
+  },
+  navigateFromMain: (view) => {
+    if (!isViewId(view)) return;
+    // Tray update hint broadcasts navigate('settings') → land on Settings → Updates directly.
+    // Sidebar/CommandPalette navigation uses `navigate` and keeps the default/last section.
+    set({ activeView: view, paletteOpen: false, notifOpen: false, ...(view === 'settings' ? { settingsSection: 'updates' } : {}) });
   },
 
   setGameStatus: (status) => set({ gameStatus: status }),

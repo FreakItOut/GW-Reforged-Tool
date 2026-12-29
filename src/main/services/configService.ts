@@ -16,6 +16,11 @@ export interface ConfigServiceOptions {
   emit?: EmitFn;
   /** Derived from the secrets store (`discord.hasWebhook`). */
   getHasWebhook: () => boolean;
+  /**
+   * Locale for a brand-new profile (config.json does not exist yet). Called only in that case;
+   * existing configs keep their stored locale. Defaults to `'de'` when omitted or on throw.
+   */
+  getFirstRunLocale?: () => AppConfig['locale'];
 }
 
 export type ConfigListener = (config: AppConfig, previous: AppConfig) => void;
@@ -31,6 +36,7 @@ export class ConfigService {
   private readonly logger?: LoggerLike;
   private readonly emit: EmitFn;
   private readonly getHasWebhook: () => boolean;
+  private readonly getFirstRunLocale?: () => AppConfig['locale'];
   private readonly listeners = new Set<ConfigListener>();
   private initialized = false;
   /** False when the main file was corrupt/unreadable and no valid backup was available. */
@@ -43,7 +49,20 @@ export class ConfigService {
     this.logger = options.logger;
     this.emit = options.emit ?? noopEmit;
     this.getHasWebhook = options.getHasWebhook;
+    this.getFirstRunLocale = options.getFirstRunLocale;
     this.config = { ...createDefaultConfig(), discord: { enabled: false, hasWebhook: options.getHasWebhook() } };
+  }
+
+  /** Fresh-profile defaults with the detected first-run locale (never used for existing files). */
+  private createFreshConfig(hasWebhook: boolean): AppConfig {
+    const config = { ...createDefaultConfig(), discord: { enabled: false, hasWebhook } };
+    try {
+      const locale = this.getFirstRunLocale?.();
+      if (locale === 'de' || locale === 'en') config.locale = locale;
+    } catch {
+      /* detection unavailable → keep default 'de' */
+    }
+    return config;
   }
 
   /** Load config from disk (idempotent). Never throws. */
@@ -77,7 +96,8 @@ export class ConfigService {
     }
 
     if (main.reason === 'missing') {
-      this.config = { ...createDefaultConfig(), discord: { enabled: false, hasWebhook } };
+      // Fresh profile only: auto-detect the first-run locale (de on German Windows, else en).
+      this.config = this.createFreshConfig(hasWebhook);
       this.logger?.info('No config.json found; created default configuration');
       try {
         writeJsonAtomic(this.filePath, this.config);
@@ -106,7 +126,7 @@ export class ConfigService {
 
     this.loadOk = false;
     this.loadWarnings = [`config.json and its backup are unreadable; defaults restored`];
-    this.config = { ...createDefaultConfig(), discord: { enabled: false, hasWebhook } };
+    this.config = this.createFreshConfig(hasWebhook);
     this.logger?.error('config.json and config.json.bak are unreadable; using defaults');
     try {
       writeJsonAtomic(this.filePath, this.config);

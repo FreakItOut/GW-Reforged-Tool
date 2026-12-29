@@ -536,6 +536,7 @@ describe('UpdateService initial status and runtime kind', () => {
       source: 'none',
       canInstall: false,
       installKind: 'dev',
+      installOnQuit: false,
     });
   });
 
@@ -2245,7 +2246,8 @@ describe('UpdateService portable relaunch helper (real Windows integration)', ()
   windowsIt(
     'starts the downloaded .cmd target from a path containing spaces, brackets [x], & and % after the helper delay',
     async () => {
-      const batch = Buffer.from('@echo off\r\necho ok> "%~dp0marker.txt"\r\n', 'utf8');
+      // Minimal one-line fixture: write the marker immediately, no timeout/ping/sleep commands.
+      const batch = Buffer.from('@echo ok> "%~dp0marker.txt"\r\n', 'utf8');
       const server = await startServer();
       server.bytes('/portable_test.cmd', batch);
       server.json('/latest.json', manifest({
@@ -2323,13 +2325,39 @@ describe('UpdateService portable relaunch helper (real Windows integration)', ()
       expect(decoded).not.toContain('Start-Process');
 
       const markerPath = join(h.updatesDir, 'marker.txt');
-      // The helper sleeps ~1.5 s, then ProcessStartInfo runs the .cmd which writes marker.txt.
-      await waitFor(() => existsSync(markerPath), 10_000, 'portable target marker file');
-      expect(readFileSync(markerPath, 'utf8').trim()).toBe('ok');
-      await waitFor(() => exited, 3000, 'PowerShell helper exit');
-      expect(exitCode).toBe(0);
-      expect(children).toHaveLength(1);
+      try {
+        // The helper sleeps ~1.5 s, then ProcessStartInfo runs the .cmd which writes marker.txt.
+        // Generous deadlines: cold PowerShell/cmd startup under loaded CI runners can take many
+        // seconds even though the fixture itself does no waiting. Poll until the marker exists
+        // AND contains the complete expected text (avoids reading a partially flushed file).
+        await waitFor(
+          () => {
+            try {
+              return existsSync(markerPath) && readFileSync(markerPath, 'utf8').trim() === 'ok';
+            } catch {
+              return false;
+            }
+          },
+          30_000,
+          'portable target marker file',
+        );
+        expect(readFileSync(markerPath, 'utf8').trim()).toBe('ok');
+        await waitFor(() => exited, 20_000, 'PowerShell helper exit');
+        expect(exitCode).toBe(0);
+        expect(children).toHaveLength(1);
+      } finally {
+        // Never leak the spawned helper process if an assertion/timeout above failed.
+        for (const child of children) {
+          if (child.exitCode === null && child.signalCode === null) {
+            try {
+              child.kill();
+            } catch {
+              /* already gone */
+            }
+          }
+        }
+      }
     },
-    25_000,
+    60_000,
   );
 });

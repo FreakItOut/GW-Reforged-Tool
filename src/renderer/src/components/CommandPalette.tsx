@@ -20,11 +20,11 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@renderer/store';
 import { useT } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import { ALL_NAV, navItemFor } from '@renderer/lib/nav';
 import { useFocusTrap } from '@renderer/lib/hooks';
 import { useGameControl } from '@renderer/lib/useGame';
-import { localizeModError } from '@renderer/lib/errors';
+import { localizeModError, localizeBackendError } from '@renderer/lib/errors';
 import { cx } from './ui';
 
 interface CommandItem {
@@ -123,7 +123,7 @@ export function CommandPalette() {
       await fn();
       if (okTitle) pushToast({ kind: 'success', title: okTitle });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -180,7 +180,7 @@ export function CommandPalette() {
             if (res.ok) pushToast({ kind: 'success', title: t('mods.applied') });
             else pushToast({ kind: 'error', title: t('mods.applyFailed'), message: localizeModError(res.error, t) });
           } catch (err) {
-            pushToast({ kind: 'error', title: t('mods.applyFailed'), message: errorMessage(err) });
+            pushToast({ kind: 'error', title: t('mods.applyFailed'), message: localizeBackendError(err, t) });
           }
         },
       },
@@ -349,11 +349,11 @@ export function CommandPalette() {
       const result = entry.item.run();
       if (result && typeof (result as Promise<void>).catch === 'function') {
         (result as Promise<void>).catch((err) => {
-          pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+          pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
         });
       }
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 

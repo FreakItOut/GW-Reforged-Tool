@@ -8279,3 +8279,268 @@
 .mods-dir-change > .btn {
   flex: none;
 }
+
+/* ---------- Settings: keyboard shortcuts overview (v1.0.x) ---------- */
+.shortcut-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-faint);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--border-faint);
+  background: var(--bg-input);
+  min-width: 0;
+}
+.shortcut-row:first-child {
+  border-top: none;
+}
+.shortcut-keys {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 132px;
+  max-width: 190px;
+  flex-wrap: wrap;
+}
+.shortcut-kbd {
+  font-size: 11px;
+}
+.shortcut-joiner {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.shortcut-desc {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+.settings-report-hint {
+  margin-top: -6px;
+}
+@media (max-width: 720px) {
+  .shortcut-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .shortcut-keys {
+    justify-content: flex-start;
+    min-width: 0;
+  }
+}
+
+/* ---------- Settings: Focus-HUD options (v1.0.x) ---------- */
+.hud-options-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.hud-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border-faint);
+  min-width: 0;
+}
+.hud-option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hud-option-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+.hud-option-value {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+  text-align: right;
+}
+.hud-slider {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  background: transparent;
+}
+.hud-slider:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 8px;
+}
+.hud-option-hint {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+.hud-options-error {
+  margin: 0;
+}
+
+/* ---------- Quotes: 7-day trend + sparklines (Batch 2b) ---------- */
+.quote-trend-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 7px 16px 9px 60px;
+  border-top: 1px dashed var(--border-faint);
+  background: color-mix(in srgb, var(--bg-surface-2) 35%, transparent);
+  min-width: 0;
+}
+.quote-trend-row.is-pinned {
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.quote-trend-empty {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-style: italic;
+}
+.quote-sparkline {
+  flex: none;
+  width: 120px;
+  height: 32px;
+  display: block;
+  color: var(--accent);
+}
+.quote-sparkline svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.quote-sparkline-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.quote-sparkline-area {
+  fill: color-mix(in srgb, currentColor 14%, transparent);
+  stroke: none;
+}
+.quote-trend-stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.quote-trend-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.quote-trend-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.quote-trend-stat .is-positive {
+  color: var(--success);
+}
+.quote-trend-stat .is-negative {
+  color: var(--danger);
+}
+.quote-trend-stat .is-zero {
+  color: var(--text-2);
+}
+.quote-trend-stat .is-neutral {
+  color: var(--text-3);
+}
+
+/* ---------- Kompass: inventory valuation (Batch 2b) ---------- */
+.inv-valuation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-faint);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-surface-2) 55%, transparent);
+  min-width: 0;
+}
+.inv-valuation-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inv-valuation-total {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.inv-valuation-empty {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.inv-valuation-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.inv-valuation-count {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.inv-valuation-note {
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--text-3);
+}
+
+/* ---------- Mods: GWToolbox++ verification (Batch 2b) ---------- */
+.mod-verify {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+  min-width: 0;
+}
+.mod-verify-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.mod-verify-sha {
+  font-size: 11px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.mod-verify-hint {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--text-3);
+}

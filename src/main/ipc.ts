@@ -41,6 +41,7 @@ import {
   readLogTailCapped,
 } from './services/diagnosticsPackage';
 import { resolveBridgeDiscoveryDir } from './services/bridgeDiscovery';
+import { exportTradeHistoryCsv } from './services/tradeCsvExport';
 
 export interface IpcContext {
   userDataPath: string;
@@ -468,6 +469,13 @@ export function registerIpc(ctx: IpcContext): () => void {
     'trade:getState': () => ctx.trade.getState(),
     'trade:history': (payload) => ctx.trade.history(payload),
     'trade:refreshQuotes': () => ctx.trade.refreshQuotes(),
+    'trade:priceHistory': (payload) => (typeof ctx.trade.priceHistory === 'function' ? ctx.trade.priceHistory(payload) : { generatedAt: Date.now(), days: 7, series: {} }),
+    'trade:exportCsv': () =>
+      exportTradeHistoryCsv({
+        historyPath: join(ctx.userDataPath, 'trade-history.jsonl'),
+        documentsDir: getDocumentsDir(ctx.userDataPath),
+        pickSavePath: (options) => saveDialog(options),
+      }),
     'trade:clearHistory': () => ctx.trade.clearHistory(),
 
     // ── events / wiki / builds ──────────────────────────────────────────────
@@ -484,6 +492,9 @@ export function registerIpc(ctx: IpcContext): () => void {
       if (typeof open !== 'boolean') throw new Error('Invalid HUD state');
       return ctx.hud.setOpen(open);
     },
+    'hud:getOptions': () => ctx.hud.getOptions(),
+    'hud:setOptions': (payload) => ctx.hud.setOptions(payload === undefined ? {} : payload),
+    'hud:resetPosition': () => ctx.hud.resetPosition(),
 
     // ── ReforgedBridge (own injected API, wave N2) ─────────────────────────
     'bridge:getSnapshot': () => ctx.bridge.getSnapshot(),
@@ -583,6 +594,8 @@ export const IPC_CHANNELS: readonly RpcChannel[] = Object.freeze([
   'trade:getState',
   'trade:history',
   'trade:refreshQuotes',
+  'trade:priceHistory',
+  'trade:exportCsv',
   'trade:clearHistory',
   'events:getState',
   'wiki:search',
@@ -590,6 +603,9 @@ export const IPC_CHANNELS: readonly RpcChannel[] = Object.freeze([
   'builds:save',
   'builds:delete',
   'hud:setOpen',
+  'hud:getOptions',
+  'hud:setOptions',
+  'hud:resetPosition',
   'bridge:getSnapshot',
   'bridge:rescan',
   'bridge:inject',

@@ -22,11 +22,11 @@ import {
 import type { ArgsPreset, ArgsValidation, GameInstallSource, PlaySession, SessionEndReason } from '@shared/contracts';
 import { useAppStore } from '@renderer/store';
 import { useT, useLocale, type TranslationKey, type TFunction } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import { formatBytes, formatClock, formatDate, formatDateTime, formatPlaytime, formatRelativeTime } from '@renderer/lib/format';
 import { useClock } from '@renderer/lib/hooks';
 import { useGameControl, useSessionSeconds } from '@renderer/lib/useGame';
-import { localizeModError } from '@renderer/lib/errors';
+import { localizeModError, localizeBackendError } from '@renderer/lib/errors';
 import { gameDirChangeInfo } from '@renderer/lib/mods';
 import { addSavedCharacter, bridgeRosterNames, characterSuggestions, removeSavedCharacter } from '@renderer/lib/game';
 import {
@@ -115,7 +115,7 @@ function InstallCard() {
         /* mods:state event will follow */
       }
     } catch (err) {
-      pushToast({ kind: 'error', title: t('mods.applyFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('mods.applyFailed'), message: localizeBackendError(err, t) });
     } finally {
       setApplyingMods(false);
     }
@@ -132,7 +132,7 @@ function InstallCard() {
         else pushToast({ kind: 'warning', title: t('game.detectNotFound'), message: t('game.detectNotFoundHint') });
       }
     } catch (err) {
-      pushToast({ kind: 'error', title: t('game.detectFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('game.detectFailed'), message: localizeBackendError(err, t) });
     } finally {
       setDetecting(false);
     }
@@ -155,7 +155,7 @@ function InstallCard() {
       if (res.found) pushToast({ kind: 'success', title: t('game.detectFound') });
       else pushToast({ kind: 'warning', title: t('game.detectNotFound'), message: t('game.detectNotFoundHint') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setPicking(false);
     }
@@ -166,7 +166,7 @@ function InstallCard() {
       const res = await rpc('app:openPath', { target: 'gameDir' });
       if (!res.ok) pushToast({ kind: 'error', title: t('common.error'), message: res.error ?? t('game.noFolder') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -335,7 +335,7 @@ function ArgsCard({
       const cfg = await rpc('config:update', patch);
       setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -377,7 +377,7 @@ function ArgsCard({
       setConfig(cfg);
       pushToast({ kind: 'success', title: t('game.presets.saved'), message: name });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setSaving(false);
     }
@@ -556,7 +556,7 @@ function AutoLoginCard() {
       const cfg = await rpc('config:update', { game: patch });
       setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -577,7 +577,7 @@ function AutoLoginCard() {
       const cfg = await rpc('config:update', { game: patch });
       setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -589,7 +589,7 @@ function AutoLoginCard() {
       const cfg = await rpc('config:update', { game: { savedCharacterNames: next } });
       setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -610,7 +610,7 @@ function AutoLoginCard() {
       setPassword('');
       pushToast({ kind: 'success', title: t('game.login.passwordSaved') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setPwBusy(false);
     }
@@ -625,7 +625,7 @@ function AutoLoginCard() {
       setPassword('');
       pushToast({ kind: 'success', title: t('game.login.passwordRemoved') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setPwBusy(false);
     }
@@ -804,7 +804,7 @@ function BehaviourCard() {
       const cfg = await rpc('config:update', { game: patch });
       setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -885,7 +885,7 @@ function SessionsCard() {
         const list = await rpc('game:sessions', { limit: l });
         setSessions(list);
       } catch (err) {
-        pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+        pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
       } finally {
         setLoading(false);
       }
@@ -1116,3 +1116,5 @@ export function GameView() {
     </div>
   );
 }
+
+export default GameView;

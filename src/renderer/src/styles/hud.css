@@ -209,13 +209,39 @@ body.hud-mode #root {
   white-space: nowrap;
   flex: none;
 }
+/* HUD status dot: colour + shape (online = filled circle with check, idle/offline = hollow ring). */
 .hud-api-dot {
+  position: relative;
   flex: none;
+  display: inline-grid;
+  place-items: center;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--tone, #3dd9a2);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, #3dd9a2) 26%, transparent);
+}
+.hud-api-dot[data-shape='online'],
+.hud-api-dot.tone-success {
+  width: 13px;
+  height: 13px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone, #3dd9a2) 26%, transparent);
+}
+.hud-api-dot[data-shape='online']::before,
+.hud-api-dot.tone-success::before {
+  content: '';
+  width: 6px;
+  height: 3px;
+  border-left: 1.6px solid var(--bg-base, #07090d);
+  border-bottom: 1.6px solid var(--bg-base, #07090d);
+  transform: translateY(-0.5px) rotate(-45deg);
+}
+.hud-api-dot[data-shape='idle'] {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+  border: 1.8px solid var(--tone, #f2b350);
+  box-shadow: none;
 }
 .hud-ticker {
   display: flex;

@@ -3,23 +3,26 @@ import { Bell, ChevronDown, Languages, PanelLeftClose, PanelLeftOpen, Play, Sear
 import type { ViewId } from '@shared/contracts';
 import { useAppStore } from '@renderer/store';
 import { useT } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import { NAV_GROUPS, SETTINGS_NAV, navItemFor } from '@renderer/lib/nav';
 import { selectLiveProvider } from '@renderer/lib/live';
 import { useOnClickOutside } from '@renderer/lib/hooks';
 import { useGameControl, useSessionSeconds } from '@renderer/lib/useGame';
 import { formatClock } from '@renderer/lib/format';
+import { apiStatusShape, gameStatusShape, tradeStatusShape, type ApiStatusKind, type StatusShape, type TradeStatusKind } from '@renderer/lib/status';
 import { Logo } from './Logo';
 import { Button, IconButton, Kbd, cx } from './ui';
 import { NotificationPopover } from './NotificationPopover';
+import { localizeBackendError } from '@renderer/lib/errors';
 
-function useGameStatusLine(): { tone: 'success' | 'warning' | 'neutral'; label: string; running: boolean } {
+function useGameStatusLine(): { tone: 'success' | 'warning' | 'neutral'; label: string; running: boolean; shape: StatusShape } {
   const state = useAppStore((s) => s.gameStatus.state);
   const t = useT();
-  if (state === 'running') return { tone: 'success', label: t('status.gameRunning'), running: true };
-  if (state === 'starting') return { tone: 'warning', label: t('status.gameStarting'), running: false };
-  if (state === 'stopping') return { tone: 'warning', label: t('status.gameStopping'), running: false };
-  return { tone: 'neutral', label: t('status.gameStopped'), running: false };
+  const shape = gameStatusShape(state);
+  if (state === 'running') return { tone: 'success', label: t('status.gameRunning'), running: true, shape };
+  if (state === 'starting') return { tone: 'warning', label: t('status.gameStarting'), running: false, shape };
+  if (state === 'stopping') return { tone: 'warning', label: t('status.gameStopping'), running: false, shape };
+  return { tone: 'neutral', label: t('status.gameStopped'), running: false, shape };
 }
 
 function StatusFooter({ collapsed }: { collapsed: boolean }) {
@@ -34,39 +37,50 @@ function StatusFooter({ collapsed }: { collapsed: boolean }) {
   const live = selectLiveProvider(apiMode, bridgeState, bridgeEnabled);
 
   let tradeTone: 'success' | 'warning' | 'danger' | 'neutral' = 'neutral';
+  let tradeKind: TradeStatusKind = 'disabled';
   let tradeLabel = t('status.tradeDisabled');
   const chans = tradeStatus ? [tradeStatus.channels.kamadan, tradeStatus.channels.ascalon] : [];
   if (chans.length && chans.every((c) => c.state === 'disabled')) {
     tradeTone = 'neutral';
+    tradeKind = 'disabled';
     tradeLabel = t('status.tradeDisabled');
   } else if (chans.some((c) => c.state === 'connected')) {
-    tradeTone = chans.every((c) => c.state === 'connected') ? 'success' : 'warning';
-    tradeLabel = chans.every((c) => c.state === 'connected') ? t('status.tradeConnected') : t('status.tradePartial');
+    const allConnected = chans.every((c) => c.state === 'connected');
+    tradeTone = allConnected ? 'success' : 'warning';
+    tradeKind = allConnected ? 'connected' : 'partial';
+    tradeLabel = allConnected ? t('status.tradeConnected') : t('status.tradePartial');
   } else if (chans.some((c) => c.state === 'connecting' || c.state === 'reconnecting')) {
     tradeTone = 'warning';
+    tradeKind = 'connecting';
     tradeLabel = t('status.tradeConnecting');
   } else if (chans.some((c) => c.state === 'error')) {
     tradeTone = 'danger';
+    tradeKind = 'error';
     tradeLabel = t('status.tradeOffline');
   }
+  const tradeShape = tradeStatusShape(tradeKind);
 
   // Own API (ReforgedBridge): connected, disabled via mode/toggle, or offline/scanning/error.
   let apiTone: 'success' | 'warning' | 'danger' | 'neutral' = 'neutral';
+  let apiKind: ApiStatusKind = 'offline';
   let apiRowLabel = t('status.ownApi');
   let apiValue = t('status.offline');
   let apiFull = `ReforgedBridge: ${apiValue}`;
   if (live.provider === 'bridge') {
     apiTone = 'success';
+    apiKind = 'online';
     apiRowLabel = t('status.ownApi');
     apiValue = t('status.online');
     apiFull = `ReforgedBridge ${t('status.online')}`;
   } else if (live.mode === 'off') {
     apiTone = 'neutral';
+    apiKind = 'disabled';
     apiRowLabel = t('status.liveApi');
     apiValue = t('status.liveDisabled');
     apiFull = `${t('status.liveApi')}: ${t('status.liveDisabled')}`;
   } else if (!live.bridgeAllowed) {
     apiTone = 'neutral';
+    apiKind = 'disabled';
     apiRowLabel = t('status.ownApi');
     apiValue = t('status.liveDisabled');
     apiFull = `ReforgedBridge: ${t('status.liveDisabled')}`;
@@ -74,45 +88,52 @@ function StatusFooter({ collapsed }: { collapsed: boolean }) {
     const st = bridgeState ?? 'unavailable';
     apiRowLabel = t('status.ownApi');
     apiTone = st === 'scanning' ? 'warning' : st === 'error' ? 'danger' : 'neutral';
+    apiKind = st === 'scanning' ? 'scanning' : st === 'error' ? 'error' : 'offline';
     apiValue = st === 'scanning' ? t('status.scanning') : st === 'error' ? t('status.error') : t('status.offline');
     apiFull = `ReforgedBridge: ${apiValue}`;
   }
+  const apiShape = apiStatusShape(apiKind);
+
+  // Ring states (starting/stopping/scanning/connecting) pulse; running/online keeps its gentle pulse too.
+  const gamePulse = game.running || game.shape === 'activity';
+  const apiPulse = apiShape === 'activity';
+  const tradePulse = tradeShape === 'activity';
 
   if (collapsed) {
     return (
-      <div className="status-cluster status-cluster-rail" aria-label={t('status.title')}>
-        <button type="button" className={cx('status-dot-btn', `tone-${game.tone}`, game.running && 'is-pulsing')} title={`${t('status.game')}: ${game.label}`} aria-label={`${t('status.game')}: ${game.label}`} onClick={() => navigate('game')}>
-          <span className="status-dot" />
+      <div className="status-cluster status-cluster-rail" role="group" aria-label={t('status.title')}>
+        <button type="button" className={cx('status-dot-btn', `tone-${game.tone}`, gamePulse && 'is-pulsing')} title={`${t('status.game')}: ${game.label}`} aria-label={`${t('status.game')}: ${game.label}`} onClick={() => navigate('game')}>
+          <span className="status-dot" data-shape={game.shape} aria-hidden="true" />
         </button>
-        <button type="button" className={cx('status-dot-btn', `tone-${apiTone}`)} title={apiFull} aria-label={apiFull} onClick={() => navigate('live')}>
-          <span className="status-dot" />
+        <button type="button" className={cx('status-dot-btn', `tone-${apiTone}`, apiPulse && 'is-pulsing')} title={apiFull} aria-label={apiFull} onClick={() => navigate('live')}>
+          <span className="status-dot" data-shape={apiShape} aria-hidden="true" />
         </button>
-        <button type="button" className={cx('status-dot-btn', `tone-${tradeTone}`)} title={`${t('status.trade')}: ${tradeLabel}`} aria-label={`${t('status.trade')}: ${tradeLabel}`} onClick={() => navigate('trade')}>
-          <span className="status-dot" />
+        <button type="button" className={cx('status-dot-btn', `tone-${tradeTone}`, tradePulse && 'is-pulsing')} title={`${t('status.trade')}: ${tradeLabel}`} aria-label={`${t('status.trade')}: ${tradeLabel}`} onClick={() => navigate('trade')}>
+          <span className="status-dot" data-shape={tradeShape} aria-hidden="true" />
         </button>
       </div>
     );
   }
 
   return (
-    <div className="status-cluster" aria-label={t('status.title')}>
+    <div className="status-cluster" role="group" aria-label={t('status.title')}>
       <button type="button" className="status-row" onClick={() => navigate('game')}>
-        <span className={cx('status-dot-wrap', `tone-${game.tone}`, game.running && 'is-pulsing')}>
-          <span className="status-dot" />
+        <span className={cx('status-dot-wrap', `tone-${game.tone}`, gamePulse && 'is-pulsing')}>
+          <span className="status-dot" data-shape={game.shape} aria-hidden="true" />
         </span>
         <span className="status-row-label">{game.running ? t('status.gameRunning') : t('status.game')}</span>
         <span className="status-row-value mono">{game.running ? formatClock(sessionSeconds) : game.label}</span>
       </button>
       <button type="button" className="status-row" title={apiFull} onClick={() => navigate('live')}>
-        <span className={cx('status-dot-wrap', `tone-${apiTone}`)}>
-          <span className="status-dot" />
+        <span className={cx('status-dot-wrap', `tone-${apiTone}`, apiPulse && 'is-pulsing')}>
+          <span className="status-dot" data-shape={apiShape} aria-hidden="true" />
         </span>
         <span className="status-row-label">{apiRowLabel}</span>
         <span className="status-row-value">{apiValue}</span>
       </button>
       <button type="button" className="status-row" onClick={() => navigate('trade')}>
-        <span className={cx('status-dot-wrap', `tone-${tradeTone}`)}>
-          <span className="status-dot" />
+        <span className={cx('status-dot-wrap', `tone-${tradeTone}`, tradePulse && 'is-pulsing')}>
+          <span className="status-dot" data-shape={tradeShape} aria-hidden="true" />
         </span>
         <span className="status-row-label">{t('status.trade')}</span>
         <span className="status-row-value">{tradeTone === 'success' ? t('status.online') : tradeTone === 'warning' ? t('status.connecting') : t('status.offline')}</span>
@@ -138,7 +159,7 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
       const cfg = await rpc('config:update', { window: { sidebarCollapsed: !collapsed } });
       useAppStore.getState().setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -153,7 +174,7 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
       const cfg = await rpc('config:update', { locale: next });
       useAppStore.getState().setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setPendingLocale(null);
     }

@@ -64,7 +64,7 @@ describe('default config', () => {
     expect(cfg).toEqual({
       version: 1,
       locale: 'de',
-      theme: { mode: 'dark', accent: 'gold', density: 'comfortable' },
+      theme: { mode: 'dark', accent: 'gold', density: 'comfortable', fontScale: 1 },
       notifications: { desktop: true, sound: true, quietHoursEnabled: false, quietFrom: '22:00', quietTo: '08:00' },
       discord: { enabled: false, hasWebhook: false },
       game: {
@@ -96,8 +96,17 @@ describe('default config', () => {
         mode: 'bridge',
         bridge: { enabled: true, injectOnLaunch: true, pollIntervalMs: 1000, entityRange: 1500, maxEntities: 200 },
       },
-      update: { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' },
-      window: { sidebarCollapsed: false, onboardingDone: false, lastView: 'dashboard', hudOpen: false, autoMinimizeOnGameStart: false },
+      update: { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false },
+      window: {
+        sidebarCollapsed: false,
+        onboardingDone: false,
+        lastView: 'dashboard',
+        hudOpen: false,
+        autoMinimizeOnGameStart: false,
+        hudOpacity: 1,
+        hudClickThrough: false,
+        hudBounds: null,
+      },
     });
   });
 
@@ -167,7 +176,12 @@ describe('default config', () => {
     const legacy = createDefaultConfig() as unknown as Record<string, unknown>;
     delete legacy.update;
     const { config, warnings } = sanitizeConfig(legacy, { hasWebhook: false });
-    expect(config.update).toEqual({ autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' });
+    expect(config.update).toEqual({
+      autoCheck: true,
+      feedUrl: '',
+      repo: 'FreakItOut/GW-Reforged-Tool',
+      installOnQuit: false,
+    });
     expect(warnings).toEqual([]);
   });
 
@@ -175,7 +189,12 @@ describe('default config', () => {
     const raw = createDefaultConfig() as unknown as Record<string, unknown>;
     raw.update = { autoCheck: 'yes', feedUrl: 'ftp://example.com/latest.json', repo: 'bad repo' };
     const { config, warnings } = sanitizeConfig(raw, { hasWebhook: false });
-    expect(config.update).toEqual({ autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' });
+    expect(config.update).toEqual({
+      autoCheck: true,
+      feedUrl: '',
+      repo: 'FreakItOut/GW-Reforged-Tool',
+      installOnQuit: false,
+    });
     expect(warnings.some((w) => w.includes('update.autoCheck'))).toBe(true);
     expect(warnings.some((w) => w.includes('update.feedUrl'))).toBe(true);
     expect(warnings.some((w) => w.includes('update.repo'))).toBe(true);
@@ -188,6 +207,7 @@ describe('default config', () => {
       autoCheck: false,
       feedUrl: 'http://localhost:8765/latest.json',
       repo: '',
+      installOnQuit: false,
     });
     expect(withCustom.warnings).toEqual([]);
   });
@@ -202,6 +222,7 @@ describe('default config', () => {
       autoCheck: true,
       feedUrl: 'http://localhost:8765/latest.json',
       repo: 'owner/repo',
+      installOnQuit: false,
     });
     const bad: Array<[unknown, RegExp]> = [
       [{ update: { autoCheck: 'false' } }, /Invalid config: update\.autoCheck/],
@@ -390,7 +411,7 @@ describe('ConfigService – load & recovery', () => {
     const cfg = service.getConfig();
     expect(cfg.version).toBe(1);
     expect(cfg.locale).toBe('de');
-    expect(cfg.theme).toEqual({ mode: 'dark', accent: 'violet', density: 'compact' });
+    expect(cfg.theme).toEqual({ mode: 'dark', accent: 'violet', density: 'compact', fontScale: 1 });
     expect(cfg.notifications.quietFrom).toBe('22:00');
     expect(cfg.notifications.quietTo).toBe('07:00');
     expect(cfg.notifications.desktop).toBe(true);
@@ -447,7 +468,7 @@ describe('ConfigService – update semantics', () => {
         activePresetId: 'p1',
       },
     });
-    expect(updated.theme).toEqual({ mode: 'light', accent: 'gold', density: 'comfortable' });
+    expect(updated.theme).toEqual({ mode: 'light', accent: 'gold', density: 'comfortable', fontScale: 1 });
     expect(updated.game.presets).toHaveLength(1);
     expect(updated.game.activePresetId).toBe('p1');
     expect(events.filter((e) => e.event === 'config:changed')).toHaveLength(1);

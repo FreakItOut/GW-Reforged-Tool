@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useAppStore } from '@renderer/store';
 import { translate, useT } from '@renderer/i18n';
 import { bridgeMode, errorMessage, hasBridge, on, rpc } from '@renderer/lib/bridge';
+import { applyFontScale } from '@renderer/lib/fontScale';
 import { playChime } from '@renderer/lib/sound';
 import { quoteAlertEventEffects, shouldPlayQuoteAlertSound } from '@renderer/lib/trade';
 import { AppShell } from '@renderer/components/AppShell';
@@ -12,15 +13,30 @@ import { Onboarding } from '@renderer/components/Onboarding';
 import { CommandPalette } from '@renderer/components/CommandPalette';
 import { LogoMark } from '@renderer/components/Logo';
 import { Button } from '@renderer/components/ui';
-import { DashboardView } from '@renderer/views/DashboardView';
-import { GameView } from '@renderer/views/GameView';
-import { ModsView } from '@renderer/views/ModsView';
-import { TradeView } from '@renderer/views/TradeView';
-import { EventsView } from '@renderer/views/EventsView';
-import { BuildsView } from '@renderer/views/BuildsView';
-import { LiveView } from '@renderer/views/LiveView';
-import { WikiView } from '@renderer/views/WikiView';
-import { SettingsView } from '@renderer/views/SettingsView';
+
+// Views are code-split and loaded on demand so the shell (sidebar, topbar, bootstrap) paints first.
+const DashboardView = lazy(() => import('@renderer/views/DashboardView'));
+const GameView = lazy(() => import('@renderer/views/GameView'));
+const ModsView = lazy(() => import('@renderer/views/ModsView'));
+const TradeView = lazy(() => import('@renderer/views/TradeView'));
+const EventsView = lazy(() => import('@renderer/views/EventsView'));
+const BuildsView = lazy(() => import('@renderer/views/BuildsView'));
+const LiveView = lazy(() => import('@renderer/views/LiveView'));
+const WikiView = lazy(() => import('@renderer/views/WikiView'));
+const SettingsView = lazy(() => import('@renderer/views/SettingsView'));
+
+/** Subtle placeholder shown while a lazily loaded view chunk is fetched (fills the content area, no layout jump). */
+function ViewLoading() {
+  const t = useT();
+  return (
+    <div className="view-loading" role="status" aria-live="polite" aria-label={t('view.loading')}>
+      <div className="view-loading-inner">
+        <span className="dot-loader" aria-hidden="true" />
+        <span className="view-loading-text">{t('view.loading')}</span>
+      </div>
+    </div>
+  );
+}
 
 function SplashScreen() {
   return (
@@ -150,7 +166,7 @@ export default function App() {
       on('update:status', (s) => run(() => store().receiveUpdateStatus(s))),
       on('builds:state', (b) => run(() => store().setBuilds(b))),
       on('notifications:changed', (n) => run(() => store().setNotifications(n))),
-      on('navigate', (view) => run(() => store().navigate(view))),
+      on('navigate', (view) => run(() => store().navigateFromMain(view))),
     ];
 
     (async () => {
@@ -208,7 +224,8 @@ export default function App() {
     root.dataset.accent = config?.theme.accent ?? 'gold';
     root.dataset.density = config?.theme.density ?? 'comfortable';
     root.lang = config?.locale ?? 'de';
-  }, [resolvedTheme, config?.theme.accent, config?.theme.density, config?.locale]);
+    applyFontScale(config?.theme.fontScale, root);
+  }, [resolvedTheme, config?.theme.accent, config?.theme.density, config?.locale, config?.theme.fontScale]);
 
   // ── 30s clock for relative times ──
   useEffect(() => {
@@ -257,7 +274,9 @@ export default function App() {
   return (
     <>
       <AppShell>
-        <ViewRouter />
+        <Suspense fallback={<ViewLoading />}>
+          <ViewRouter />
+        </Suspense>
       </AppShell>
       <Onboarding />
       <ConfirmHost />

@@ -37,6 +37,7 @@ import type {
   GWToolboxPluginInfo,
   GWToolboxPluginsState,
   GwBridge,
+  HudOptionsState,
   LiveCharacterInfo,
   LiveCharacterState,
   LivePartyMember,
@@ -177,7 +178,7 @@ export function createDemoBridge(): GwBridge {
   const initialConfig: AppConfig = {
     version: 1,
     locale: 'de',
-    theme: { mode: 'dark', accent: 'gold', density: 'comfortable' },
+    theme: { mode: 'dark', accent: 'gold', density: 'comfortable', fontScale: 1 },
     notifications: {
       desktop: true,
       sound: true,
@@ -220,7 +221,16 @@ export function createDemoBridge(): GwBridge {
       bridge: { enabled: true, injectOnLaunch: true, pollIntervalMs: 1000, entityRange: 1500, maxEntities: 200 },
     },
     update: { ...DEFAULT_UPDATE_CONFIG },
-    window: { sidebarCollapsed: false, onboardingDone: !forceOnboarding, lastView: 'dashboard', hudOpen: false, autoMinimizeOnGameStart: false },
+    window: {
+      sidebarCollapsed: false,
+      onboardingDone: !forceOnboarding,
+      lastView: 'dashboard',
+      hudOpen: false,
+      autoMinimizeOnGameStart: false,
+      hudOpacity: 1,
+      hudClickThrough: false,
+      hudBounds: null,
+    },
   };
 
   let config: AppConfig = deepMerge(initialConfig, {});
@@ -794,6 +804,14 @@ export function createDemoBridge(): GwBridge {
         applied: d.installed && d.enabled && d.applied,
         error: toolErrors[id] ?? null,
         notes: meta.notes,
+        ...(id === 'gwtoolbox' && d.installed
+          ? {
+              signatureStatus: 'unsigned' as const,
+              signerSubject: null,
+              sha256: '4f1c0a9e7b2d6c8a5e3f1b0d9c7a6e4f2b8d0c1a3e5f7b9d2c4e6a8f0b1d3c5e',
+              peValid: true,
+            }
+          : {}),
       };
     });
     const conflicts: BootstrapPayload['mods']['conflicts'] = [];
@@ -2071,6 +2089,17 @@ export function createDemoBridge(): GwBridge {
 
   let quotesTick = 0;
 
+  /** Focus-HUD options mirror (demo): persisted fields of `config.window` shaped as HudOptionsState. */
+  function demoHudState(): HudOptionsState {
+    const raw = Number(config.window.hudOpacity);
+    return {
+      open: config.window.hudOpen === true,
+      opacity: Math.round(Math.min(1, Math.max(0.3, Number.isFinite(raw) ? raw : 1)) * 100) / 100,
+      clickThrough: config.window.hudClickThrough === true,
+      bounds: config.window.hudBounds ?? null,
+    };
+  }
+
   /** Simulates a trader price-alert hit for the first enabled alert (demo only). */
   function emitDemoQuoteAlert(): void {
     const enabled = (config.trade.quoteAlerts ?? []).filter((a) => a.enabled);
@@ -2115,10 +2144,15 @@ export function createDemoBridge(): GwBridge {
         if (!['dark', 'light', 'system'].includes(next.theme.mode)) next.theme.mode = prev.theme.mode;
         if (!['gold', 'violet', 'crimson', 'jade', 'azure'].includes(next.theme.accent)) next.theme.accent = prev.theme.accent;
         if (!['comfortable', 'compact'].includes(next.theme.density)) next.theme.density = prev.theme.density;
+        if (typeof next.theme.fontScale !== 'number' || !Number.isFinite(next.theme.fontScale)) next.theme.fontScale = prev.theme.fontScale ?? 1;
+        next.theme.fontScale = Math.round(Math.min(1.3, Math.max(0.85, next.theme.fontScale)) * 100) / 100;
         next.game.maxAutoRestarts = Math.min(5, Math.max(0, Math.round(Number(next.game.maxAutoRestarts) || 0)));
         // Validate / clamp the api subtree like the real config service.
         if (!['bridge', 'off'].includes(next.api.mode)) next.api.mode = prev.api.mode;
         next.window.hudOpen = !!next.window.hudOpen;
+        next.window.hudClickThrough = !!next.window.hudClickThrough;
+        const rawHudOpacity = Number(next.window.hudOpacity);
+        next.window.hudOpacity = Math.round(Math.min(1, Math.max(0.3, Number.isFinite(rawHudOpacity) ? rawHudOpacity : 1)) * 100) / 100;
         next.api.bridge.enabled = !!next.api.bridge.enabled;
         next.api.bridge.injectOnLaunch = !!next.api.bridge.injectOnLaunch;
         next.api.bridge.pollIntervalMs = Math.min(10000, Math.max(1000, Math.round(Number(next.api.bridge.pollIntervalMs) || 1000)));
@@ -2132,12 +2166,18 @@ export function createDemoBridge(): GwBridge {
           autoCheck: typeof updateInput.autoCheck === 'boolean' ? updateInput.autoCheck : prevUpdate.autoCheck,
           feedUrl: typeof updateInput.feedUrl === 'string' ? updateInput.feedUrl.trim() : prevUpdate.feedUrl,
           repo: typeof updateInput.repo === 'string' ? updateInput.repo.trim() : prevUpdate.repo,
+          installOnQuit: typeof updateInput.installOnQuit === 'boolean' ? updateInput.installOnQuit : (prevUpdate.installOnQuit ?? false),
         };
         const feedCheck = checkUpdateFeedUrl(candidateUpdate.feedUrl);
         if (!feedCheck.ok) throw new Error('Invalid update manifest URL (http/https required, max 500 characters)');
         const repoCheck = checkUpdateRepo(candidateUpdate.repo);
         if (!repoCheck.ok) throw new Error('Invalid GitHub repository (expected owner/name)');
-        next.update = { autoCheck: candidateUpdate.autoCheck, feedUrl: feedCheck.value, repo: repoCheck.value };
+        next.update = {
+          autoCheck: candidateUpdate.autoCheck,
+          feedUrl: feedCheck.value,
+          repo: repoCheck.value,
+          installOnQuit: candidateUpdate.installOnQuit === true,
+        };
         config = next;
         emit('config:changed', deepMerge(config, {}));
         if (prevUpdate.feedUrl !== config.update.feedUrl || prevUpdate.repo !== config.update.repo) {
@@ -2726,6 +2766,34 @@ export function createDemoBridge(): GwBridge {
         return quotes;
       }
 
+      case 'trade:priceHistory': {
+        await sleep(90);
+        const days = Math.min(14, Math.max(1, Math.round(Number(req?.days ?? 7)) || 7));
+        const requested: string[] = Array.isArray(req?.keys) ? req.keys.map((k: unknown) => String(k)) : [];
+        const series: Record<string, { t: number; price: number }[]> = {};
+        const now = Date.now();
+        const points = 2 * days + 1;
+        for (const e of quotes.entries) {
+          if (requested.length > 0 && !requested.includes(e.key)) continue;
+          const base = e.sell ?? e.buy;
+          if (base === null || !Number.isFinite(base) || base <= 0) continue;
+          const seed = Array.from(e.key).reduce((a, ch) => a + ch.charCodeAt(0), 0);
+          const arr: { t: number; price: number }[] = [];
+          for (let i = 0; i < points; i++) {
+            const t = now - (points - 1 - i) * ((days * 86_400_000) / (points - 1));
+            const wave = Math.sin((i + (seed % 7)) * 0.55) * 0.035 + Math.sin((i + seed) * 0.21) * 0.02;
+            arr.push({ t: Math.round(t), price: Math.max(1, Math.round(base * (1 + wave) * 100) / 100) });
+          }
+          series[e.key] = arr;
+        }
+        return { generatedAt: now, days, series };
+      }
+
+      case 'trade:exportCsv':
+        await sleep(200);
+        // Browser demo has no native save dialog/file system access — behave like a cancelled dialog.
+        return { canceled: true };
+
       case 'trade:clearHistory': {
         tradeMessages = [];
         historyCount = 0;
@@ -2812,6 +2880,40 @@ export function createDemoBridge(): GwBridge {
         config = { ...config, window: { ...config.window, hudOpen: open } };
         emit('config:changed', deepMerge(config, {}));
         return { open };
+      }
+
+      case 'hud:getOptions':
+        await sleep(120);
+        return demoHudState();
+
+      case 'hud:setOptions': {
+        await sleep(160);
+        if (!req || typeof req !== 'object') throw new Error('Invalid HUD options.');
+        const patch = req as { opacity?: unknown; clickThrough?: unknown };
+        const nextWindow = { ...config.window };
+        let changed = false;
+        if (patch.opacity !== undefined) {
+          if (typeof patch.opacity !== 'number' || !Number.isFinite(patch.opacity)) throw new Error('Invalid HUD options.');
+          nextWindow.hudOpacity = Math.round(Math.min(1, Math.max(0.3, patch.opacity)) * 100) / 100;
+          changed = true;
+        }
+        if (patch.clickThrough !== undefined) {
+          if (typeof patch.clickThrough !== 'boolean') throw new Error('Invalid HUD options.');
+          nextWindow.hudClickThrough = patch.clickThrough;
+          changed = true;
+        }
+        if (changed) {
+          config = { ...config, window: nextWindow };
+          emit('config:changed', deepMerge(config, {}));
+        }
+        return demoHudState();
+      }
+
+      case 'hud:resetPosition': {
+        await sleep(140);
+        config = { ...config, window: { ...config.window, hudBounds: null } };
+        emit('config:changed', deepMerge(config, {}));
+        return demoHudState();
       }
 
       case 'bridge:getSnapshot':

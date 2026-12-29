@@ -124,6 +124,13 @@ function createHarness(options: {
   fetchFn?: typeof fetch;
   pickTpfFiles?: () => Promise<string[]>;
   beforeArchiveCopy?: (target: ManagedTarget, archiveDir: string) => void;
+  verifyGWToolbox?: (filePath: string) => {
+    sha256: string | null;
+    peValid: boolean;
+    peError: string | null;
+    signatureStatus: 'valid' | 'unsigned' | 'invalid' | 'unknown';
+    signerSubject: string | null;
+  };
 } = {}) {
   const userData = join(root, 'userData');
   mkdirSync(userData, { recursive: true });
@@ -198,6 +205,7 @@ function createHarness(options: {
     beforeArchiveCopy: (target, archiveDir) => {
       beforeArchiveHook?.(target, archiveDir);
     },
+    verifyGWToolbox: options.verifyGWToolbox,
   });
   service.init();
 
@@ -2590,5 +2598,88 @@ describe('modsService - review regressions (game folder ownership)', () => {
     expect(readFileSync(join(game, 'd3d9.dll'), 'utf8')).toBe('B-D3D9');
     expect(readFileSync(join(game, 'dsound.dll'), 'utf8')).toBe('DSOUND-B');
     expect(readFileSync(join(origDir, 'dsound.dll.orig'), 'utf8')).toBe('DSOUND-B');
+  });
+});
+
+describe('modsService - GWToolbox.exe binary verification status', () => {
+  it('verifies an installed GWToolbox.exe with the default verifier (unsigned fake PE32 fixture)', () => {
+    const h = createHarness();
+    h.seedTool('gwtoolbox', { 'GWToolbox.exe': TOOLBOX_EXE });
+    const tool = h.tool('gwtoolbox');
+    expect(tool.installed).toBe(true);
+    expect(tool.peValid).toBe(true);
+    expect(tool.signatureStatus).toBe('unsigned');
+    expect(tool.signerSubject).toBeNull();
+    expect(tool.sha256).toBe(sha256(TOOLBOX_EXE));
+    expect(tool.error).toBeNull();
+    // Fields stay limited to the gwtoolbox tool entry.
+    expect(h.tool('reshade').signatureStatus).toBeUndefined();
+    expect(h.tool('reshade').sha256).toBeUndefined();
+  });
+
+  it('reports an invalid PE through ModToolInfo.error and still hashes the file (unsigned/unknown never error)', () => {
+    const h = createHarness();
+    const bad = Buffer.from('not a PE executable at all'.padEnd(128, '!'));
+    h.seedTool('gwtoolbox', { 'GWToolbox.exe': bad });
+    const tool = h.tool('gwtoolbox');
+    expect(tool.peValid).toBe(false);
+    expect(tool.signatureStatus).toBe('unknown');
+    expect(tool.sha256).toBe(sha256(bad));
+    expect(tool.error).toMatch(/^GWToolbox\.exe verification failed: /);
+    expect(tool.error).toMatch(/MZ header/);
+    // The tool still reports installed=true; nothing crashes or blocks the rest of the state.
+    expect(tool.installed).toBe(true);
+
+    // x64 binary is reported as invalid too.
+    const h2 = createHarness();
+    h2.seedTool('gwtoolbox', { 'GWToolbox.exe': pe64() });
+    const x64Tool = h2.tool('gwtoolbox');
+    expect(x64Tool.peValid).toBe(false);
+    expect(x64Tool.error).toMatch(/64-bit/);
+  });
+
+  it('surfaces injected verification results (signatureStatus, signerSubject, sha256) and never errors for unsigned/unknown/invalid signature status', () => {
+    const cases: Array<{ status: 'valid' | 'unsigned' | 'invalid' | 'unknown'; subject: string | null }> = [
+      { status: 'valid', subject: 'CN=GWToolbox++, O=GWToolbox' },
+      { status: 'unsigned', subject: null },
+      { status: 'invalid', subject: null },
+      { status: 'unknown', subject: null },
+    ];
+    for (const c of cases) {
+      const h = createHarness({
+        verifyGWToolbox: () => ({
+          sha256: 'ab'.repeat(32),
+          peValid: true,
+          peError: null,
+          signatureStatus: c.status,
+          signerSubject: c.subject,
+        }),
+      });
+      h.seedTool('gwtoolbox', { 'GWToolbox.exe': TOOLBOX_EXE });
+      const tool = h.tool('gwtoolbox');
+      expect(tool).toMatchObject({
+        signatureStatus: c.status,
+        signerSubject: c.subject,
+        sha256: 'ab'.repeat(32),
+        peValid: true,
+        error: null,
+      });
+    }
+  });
+
+  it('keeps an existing action error when verification also fails, and wraps verifier exceptions safely', () => {
+    const h = createHarness({
+      verifyGWToolbox: () => {
+        throw new Error('verifier blew up');
+      },
+    });
+    h.seedTool('gwtoolbox', { 'GWToolbox.exe': TOOLBOX_EXE });
+    const tool = h.tool('gwtoolbox');
+    expect(tool.peValid).toBe(false);
+    expect(tool.signatureStatus).toBe('unknown');
+    expect(tool.sha256).toBeNull();
+    expect(tool.error).toContain('Unable to verify GWToolbox.exe: verifier blew up');
+    // getState keeps working for repeated polls.
+    expect(h.service.getState().tools).toHaveLength(5);
   });
 });

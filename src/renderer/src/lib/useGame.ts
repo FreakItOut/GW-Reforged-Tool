@@ -4,6 +4,7 @@ import { useT } from '@renderer/i18n';
 import { rpc, errorMessage } from './bridge';
 import { useLiveNow } from './hooks';
 import type { LaunchResult } from '@shared/contracts';
+import { localizeBackendError } from '@renderer/lib/errors';
 
 export interface LaunchOptions {
   presetId?: string | null;
@@ -37,7 +38,7 @@ export function useGameControl() {
         }
         return res;
       } catch (err) {
-        const message = errorMessage(err);
+        const message = localizeBackendError(err, t);
         pushToast({ kind: 'error', title: t('game.launchFailed'), message });
         return { ok: false, error: message };
       }
@@ -54,7 +55,7 @@ export function useGameControl() {
       }
       return true;
     } catch (err) {
-      pushToast({ kind: 'error', title: t('game.stopFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('game.stopFailed'), message: localizeBackendError(err, t) });
       return false;
     }
   }, [pushToast, t]);

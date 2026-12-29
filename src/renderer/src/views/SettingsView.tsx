@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Activity,
   BellRing,
@@ -11,9 +11,12 @@ import {
   FileClock,
   FolderOpen,
   Info,
+  Keyboard,
   Languages,
+  LifeBuoy,
   Loader2,
   Monitor,
+  MonitorUp,
   Moon,
   Package,
   Palette,
@@ -41,6 +44,7 @@ import type {
   BridgeState,
   Density,
   DiagnosticCheck,
+  HudOptionsState,
   Locale,
   SystemCheckReport,
   SystemCheckStatus,
@@ -51,7 +55,7 @@ import type {
 } from '@shared/contracts';
 import { useAppStore } from '@renderer/store';
 import { useT, useLocale, type TranslationKey } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import { formatBytes, formatDateTime, formatRelativeTime, formatShortStamp } from '@renderer/lib/format';
 import {
   DEFAULT_UPDATE_CONFIG,
@@ -95,10 +99,22 @@ import {
   Segmented,
   Select,
   Toggle,
+  copyText,
   cx,
   type BadgeTone,
 } from '@renderer/components/ui';
 import { LogoMark } from '@renderer/components/Logo';
+import { REPORT_ISSUE_URL, buildIssueSummary } from '@renderer/lib/report';
+import { normalizeFontScale } from '@renderer/lib/fontScale';
+import { localizeBackendError } from '@renderer/lib/errors';
+
+/** Text-size presets for Settings → Darstellung (values match config.theme.fontScale, 0.85–1.3). */
+const FONT_SCALE_OPTIONS: { value: string; labelKey: TranslationKey; title: string }[] = [
+  { value: '0.85', labelKey: 'settings.appearance.fontScaleSmall', title: '85 %' },
+  { value: '1', labelKey: 'settings.appearance.fontScaleDefault', title: '100 %' },
+  { value: '1.15', labelKey: 'settings.appearance.fontScaleLarge', title: '115 %' },
+  { value: '1.3', labelKey: 'settings.appearance.fontScaleXl', title: '130 %' },
+];
 
 type SectionId = 'appearance' | 'notifications' | 'autostart' | 'api' | 'system' | 'updates' | 'data' | 'about';
 
@@ -181,6 +197,15 @@ function AppearanceSection({ updateConfig }: { updateConfig: (patch: Parameters<
             ]}
           />
         </SettingRow>
+        <SettingRow title={t('settings.appearance.fontScaleTitle')} text={t('settings.appearance.fontScaleText')}>
+          <Segmented<string>
+            testId="font-scale"
+            ariaLabel={t('settings.appearance.fontScaleTitle')}
+            value={String(normalizeFontScale(config.theme.fontScale))}
+            onChange={(value) => void updateConfig({ theme: { fontScale: Number(value) } })}
+            options={FONT_SCALE_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey), title: o.title }))}
+          />
+        </SettingRow>
         <SettingRow title={t('settings.appearance.languageTitle')} text={t('settings.appearance.languageText')}>
           <Segmented<Locale>
             ariaLabel={t('settings.appearance.languageTitle')}
@@ -226,9 +251,51 @@ function AppearanceSection({ updateConfig }: { updateConfig: (patch: Parameters<
           <Info size={14} aria-hidden="true" /> {t('settings.appearance.accentHint')}
         </div>
       </Card>
+
+      <Card className="shortcuts-card">
+        <SectionHeader title={t('settings.shortcuts.title')} subtitle={t('settings.shortcuts.sub')} icon={<Keyboard size={16} aria-hidden="true" />} />
+        <ul className="shortcut-list" aria-label={t('settings.shortcuts.title')}>
+          {SHORTCUT_DEFS.map((s) => (
+            <li key={s.id} className="shortcut-row" data-shortcut={s.id}>
+              <span className="shortcut-keys">
+                {s.keys.map((k, i) => (
+                  <Fragment key={`${s.id}-${i}`}>
+                    {i > 0 && (
+                      <span className="shortcut-joiner" aria-hidden="true">
+                        {s.joiner}
+                      </span>
+                    )}
+                    <kbd className="kbd shortcut-kbd">{t(k)}</kbd>
+                  </Fragment>
+                ))}
+              </span>
+              <span className="shortcut-desc">{t(s.descKey)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="settings-hint">
+          <Info size={14} aria-hidden="true" /> {t('settings.shortcuts.hint')}
+        </div>
+      </Card>
     </>
   );
 }
+
+/**
+ * Real keyboard shortcuts implemented in the renderer (kept in sync with App.tsx, CommandPalette.tsx,
+ * Modal.tsx, BuildsView.tsx, WikiView.tsx, GameView.tsx, TradeView.tsx and SettingsView.tsx).
+ * `keys` are i18n keys so the modifier label follows the locale (Strg / Ctrl).
+ */
+const SHORTCUT_DEFS: { id: string; keys: TranslationKey[]; joiner: string; descKey: TranslationKey }[] = [
+  { id: 'palette', keys: ['settings.shortcuts.keyMod', 'settings.shortcuts.keyK'], joiner: '+', descKey: 'settings.shortcuts.palette' },
+  { id: 'palette-nav', keys: ['settings.shortcuts.keyUp', 'settings.shortcuts.keyDown'], joiner: '/', descKey: 'settings.shortcuts.paletteNav' },
+  { id: 'palette-run', keys: ['settings.shortcuts.keyEnter'], joiner: '+', descKey: 'settings.shortcuts.paletteRun' },
+  { id: 'close', keys: ['settings.shortcuts.keyEsc'], joiner: '+', descKey: 'settings.shortcuts.close' },
+  { id: 'tags-add', keys: ['settings.shortcuts.keyEnter'], joiner: '+', descKey: 'settings.shortcuts.tagsAdd' },
+  { id: 'tags-remove', keys: ['settings.shortcuts.keyBackspace'], joiner: '+', descKey: 'settings.shortcuts.tagsRemove' },
+  { id: 'wiki-search', keys: ['settings.shortcuts.keyEnter'], joiner: '+', descKey: 'settings.shortcuts.wikiSearch' },
+  { id: 'field-save', keys: ['settings.shortcuts.keyEnter'], joiner: '+', descKey: 'settings.shortcuts.fieldSave' },
+];
 
 /* ───────────────────────────── Notifications ───────────────────────────── */
 
@@ -272,7 +339,7 @@ function NotificationsSection({
       setWebhook('');
       pushToast({ kind: 'success', title: t('settings.notif.webhookSaved') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setWebhookBusy(false);
     }
@@ -288,7 +355,7 @@ function NotificationsSection({
       setWebhookError(null);
       pushToast({ kind: 'success', title: t('settings.notif.webhookRemoved') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setWebhookBusy(false);
     }
@@ -302,7 +369,7 @@ function NotificationsSection({
       if (n.sound) playChime();
       pushToast({ kind: 'success', title: t('settings.notif.testSent') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setTesting(false);
     }
@@ -465,7 +532,7 @@ function AutostartSection() {
       setEnabled(actual);
       pushToast({ kind: actual === next ? 'success' : 'warning', title: actual ? t('settings.autostart.enabledToast') : t('settings.autostart.disabledToast') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setBusy(false);
     }
@@ -596,6 +663,228 @@ function ClampedNumberField({
   );
 }
 
+/* ───────────────────────────── Focus-HUD options (own API section) ───────────────────────────── */
+
+const HUD_OPACITY_MIN = 0.3;
+const HUD_OPACITY_MAX = 1;
+const HUD_OPACITY_STEP = 0.05;
+const HUD_OPACITY_DEBOUNCE_MS = 250;
+
+/** Mirrors backend clamping: 0.3–1.0, rounded to 2 decimals. */
+function clampHudOpacity(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.round(Math.min(HUD_OPACITY_MAX, Math.max(HUD_OPACITY_MIN, value)) * 100) / 100;
+}
+
+/**
+ * Focus-HUD settings (opacity, click-through, position). Loaded from `hud:getOptions` on mount and
+ * changed through `hud:setOptions` / `hud:resetPosition` (the HUD itself has no controls when
+ * click-through is active). Keeps the store config's window.hud* mirror in sync.
+ */
+function HudOptionsCard() {
+  const t = useT();
+  const pushToast = useAppStore((s) => s.pushToast);
+  const [hud, setHud] = useState<HudOptionsState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [draftOpacity, setDraftOpacity] = useState<number | null>(null);
+  const [clickBusy, setClickBusy] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const opacityTimer = useRef<number | null>(null);
+  const pendingOpacity = useRef<number | null>(null);
+
+  const syncConfigFromHud = useCallback((state: HudOptionsState) => {
+    const cfg = useAppStore.getState().config;
+    if (!cfg) return;
+    useAppStore.getState().setConfig({
+      ...cfg,
+      window: {
+        ...cfg.window,
+        hudOpacity: state.opacity,
+        hudClickThrough: state.clickThrough,
+        hudBounds: state.bounds,
+      },
+    });
+  }, []);
+
+  const loadHud = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await rpc('hud:getOptions');
+      setHud(res);
+      setDraftOpacity(null);
+      syncConfigFromHud(res);
+    } catch (err) {
+      setLoadError(localizeBackendError(err, t));
+    } finally {
+      setLoading(false);
+    }
+  }, [syncConfigFromHud]);
+
+  useEffect(() => {
+    void loadHud();
+    return () => {
+      if (opacityTimer.current !== null) window.clearTimeout(opacityTimer.current);
+      opacityTimer.current = null;
+    };
+  }, [loadHud]);
+
+  const commitOpacity = useCallback(
+    async (value: number) => {
+      try {
+        const res = await rpc('hud:setOptions', { opacity: value });
+        setHud(res);
+        syncConfigFromHud(res);
+        // Snap the slider to the server-clamped value unless newer input is already pending.
+        if (pendingOpacity.current === null && opacityTimer.current === null) setDraftOpacity(null);
+      } catch (err) {
+        // Revert to the last known state (undefined draft → hud.opacity) and surface the error.
+        if (pendingOpacity.current === null) setDraftOpacity(null);
+        pushToast({ kind: 'error', title: t('settings.hud.saveFailed'), message: localizeBackendError(err, t) });
+      }
+    },
+    [pushToast, syncConfigFromHud, t],
+  );
+
+  const onOpacityInput = (raw: string) => {
+    const value = clampHudOpacity(Number(raw));
+    setDraftOpacity(value);
+    pendingOpacity.current = value;
+    if (opacityTimer.current !== null) window.clearTimeout(opacityTimer.current);
+    opacityTimer.current = window.setTimeout(() => {
+      opacityTimer.current = null;
+      const next = pendingOpacity.current;
+      pendingOpacity.current = null;
+      if (next !== null) void commitOpacity(next);
+    }, HUD_OPACITY_DEBOUNCE_MS);
+  };
+
+  const toggleClickThrough = async (next: boolean) => {
+    if (clickBusy) return;
+    setClickBusy(true);
+    try {
+      const res = await rpc('hud:setOptions', { clickThrough: next });
+      setHud(res);
+      syncConfigFromHud(res);
+    } catch (err) {
+      pushToast({ kind: 'error', title: t('settings.hud.saveFailed'), message: localizeBackendError(err, t) });
+    } finally {
+      setClickBusy(false);
+    }
+  };
+
+  const resetPosition = async () => {
+    if (resetBusy) return;
+    setResetBusy(true);
+    try {
+      const res = await rpc('hud:resetPosition');
+      setHud(res);
+      syncConfigFromHud(res);
+      pushToast({ kind: 'success', title: t('settings.hud.resetDone') });
+    } catch (err) {
+      pushToast({ kind: 'error', title: t('settings.hud.resetFailed'), message: localizeBackendError(err, t) });
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const opacity = clampHudOpacity(draftOpacity ?? hud?.opacity ?? 1);
+  const opacityPct = `${Math.round(opacity * 100)} %`;
+
+  return (
+    <Card className="hud-options-card">
+      <SectionHeader
+        title={t('settings.hud.title')}
+        subtitle={t('settings.hud.sub')}
+        icon={<MonitorUp size={16} aria-hidden="true" />}
+        actions={
+          hud ? (
+            <Badge tone={hud.open ? 'success' : 'neutral'} dot>
+              {hud.open ? t('settings.hud.stateOpen') : t('settings.hud.stateClosed')}
+            </Badge>
+          ) : undefined
+        }
+      />
+      {loading && !hud ? (
+        <div className="settings-empty-line">{t('common.loading')}</div>
+      ) : !hud && loadError ? (
+        <div className="callout callout-warning hud-options-error" role="alert">
+          <TriangleAlert size={15} aria-hidden="true" />
+          <div className="grow">
+            <div className="callout-title">{t('settings.hud.loadFailed')}</div>
+            <div className="callout-text">{loadError}</div>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => void loadHud()}>
+            {t('settings.hud.retry')}
+          </Button>
+        </div>
+      ) : hud ? (
+        <>
+          <div className="hud-option">
+            <div className="hud-option-head">
+              <label htmlFor="hud-opacity" className="hud-option-label">
+                {t('settings.hud.opacityTitle')}
+              </label>
+              <span className="mono hud-option-value" data-testid="hud-opacity-value">
+                {opacityPct}
+              </span>
+            </div>
+            <input
+              id="hud-opacity"
+              data-testid="hud-opacity"
+              className="hud-slider"
+              type="range"
+              min={HUD_OPACITY_MIN}
+              max={HUD_OPACITY_MAX}
+              step={HUD_OPACITY_STEP}
+              value={opacity}
+              aria-label={t('settings.hud.opacityTitle')}
+              onChange={(e) => onOpacityInput(e.target.value)}
+            />
+            <div className="hud-option-hint">{t('settings.hud.opacityHint')}</div>
+          </div>
+          <SettingRow title={t('settings.hud.clickThroughTitle')} text={t('settings.hud.clickThroughText')}>
+            <Toggle
+              testId="hud-clickthrough"
+              checked={hud.clickThrough}
+              onChange={(next) => void toggleClickThrough(next)}
+              label={t('settings.hud.clickThroughTitle')}
+              disabled={clickBusy}
+              hideLabel
+            />
+          </SettingRow>
+          <SettingRow
+            title={t('settings.hud.positionTitle')}
+            text={
+              hud.bounds
+                ? t('settings.hud.positionBounds', {
+                    x: hud.bounds.x,
+                    y: hud.bounds.y,
+                    width: hud.bounds.width,
+                    height: hud.bounds.height,
+                  })
+                : t('settings.hud.positionAuto')
+            }
+          >
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<MonitorUp size={14} aria-hidden="true" />}
+              loading={resetBusy}
+              disabled={resetBusy}
+              data-testid="hud-reset-position"
+              onClick={() => void resetPosition()}
+            >
+              {t('settings.hud.resetPosition')}
+            </Button>
+          </SettingRow>
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
 function ApiSection({ updateConfig }: { updateConfig: (patch: Parameters<typeof rpc<'config:update'>>[1]) => Promise<void> }) {
   const t = useT();
   const locale = useLocale();
@@ -660,7 +949,7 @@ function ApiSection({ updateConfig }: { updateConfig: (patch: Parameters<typeof 
       refreshSnapshot();
       window.setTimeout(refreshSnapshot, 1500);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('settings.api.injectFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('settings.api.injectFailed'), message: localizeBackendError(err, t) });
     } finally {
       setInjecting(false);
     }
@@ -673,7 +962,7 @@ function ApiSection({ updateConfig }: { updateConfig: (patch: Parameters<typeof 
       const snap = await rpc('bridge:rescan');
       setBridgeSnapshot(snap);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setRescanning(false);
     }
@@ -886,6 +1175,8 @@ function ApiSection({ updateConfig }: { updateConfig: (patch: Parameters<typeof 
           <Info size={14} aria-hidden="true" /> {t('settings.api.hint')}
         </div>
       </Card>
+
+      <HudOptionsCard />
     </>
   );
 }
@@ -918,14 +1209,75 @@ function useDiagnosticsExport() {
         pushToast({ kind: 'success', title: t('settings.diag.exportDone'), message: parts.join(' · ') || undefined });
       } else if (!res.canceled) {
         // Canceled save dialogs stay silent; real errors surface as an error toast.
-        pushToast({ kind: 'error', title: t('settings.diag.exportFailed'), message: res.error ?? t('common.unknownError') });
+        pushToast({
+        kind: 'error',
+        title: t('settings.diag.exportFailed'),
+        message: res.error ? localizeBackendError(res.error, t) : t('common.unknownError'),
+      });
       }
     } catch (err) {
-      pushToast({ kind: 'error', title: t('settings.diag.exportFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('settings.diag.exportFailed'), message: localizeBackendError(err, t) });
     } finally {
       setBusy(false);
     }
   }, [busy, locale, pushToast, t]);
+  return { busy, run };
+}
+
+/**
+ * "Problem melden": creates the redacted diagnostics ZIP, copies a concise redacted summary
+ * (app version, OS, timestamp, ZIP path — no secrets) to the clipboard and offers to open a
+ * pre-filled-free GitHub issue page externally. Nothing is uploaded automatically.
+ */
+function useReportIssue() {
+  const t = useT();
+  const pushToast = useAppStore((s) => s.pushToast);
+  const openConfirm = useAppStore((s) => s.openConfirm);
+  const [busy, setBusy] = useState(false);
+  const run = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await rpc('diagnostics:exportPackage');
+      if (!res.ok) {
+        if (!res.canceled) pushToast({ kind: 'error', title: t('settings.report.failed'), message: res.error ?? t('common.unknownError') });
+        return;
+      }
+      const info = useAppStore.getState().info;
+      const summary = buildIssueSummary({
+        appVersion: info?.version ?? '–',
+        platform: info?.platform ?? 'unknown',
+        electron: info?.electron ?? null,
+        generatedAt: new Date().toISOString(),
+        packagePath: res.path ?? '–',
+        bytes: res.bytes ?? null,
+        entries: res.entries ?? null,
+      });
+      const copied = await copyText(summary);
+      if (copied) pushToast({ kind: 'success', title: t('settings.report.copied'), message: res.path });
+      else pushToast({ kind: 'error', title: t('settings.report.copyFailed'), message: res.path ?? undefined });
+      openConfirm({
+        title: t('settings.report.title'),
+        body: t(copied ? 'settings.report.copiedBody' : 'settings.report.copyFailedBody', { path: res.path ?? '–' }),
+        note: summary,
+        confirmLabel: t('settings.report.openGithub'),
+        cancelLabel: t('common.close'),
+        tone: 'primary',
+        icon: 'info',
+        onConfirm: async () => {
+          try {
+            await rpc('app:openExternal', { url: REPORT_ISSUE_URL });
+          } catch (err) {
+            pushToast({ kind: 'error', title: t('settings.report.openFailed'), message: localizeBackendError(err, t) });
+          }
+        },
+      });
+    } catch (err) {
+      pushToast({ kind: 'error', title: t('settings.report.failed'), message: localizeBackendError(err, t) });
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, openConfirm, pushToast, t]);
   return { busy, run };
 }
 
@@ -938,6 +1290,7 @@ function SystemSection({ updateConfig }: { updateConfig: (patch: Parameters<type
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const diagExport = useDiagnosticsExport();
+  const reportIssue = useReportIssue();
 
   const autoMinimize = config?.window.autoMinimizeOnGameStart ?? false;
 
@@ -948,7 +1301,7 @@ function SystemSection({ updateConfig }: { updateConfig: (patch: Parameters<type
       const next = await rpc('app:systemCheck');
       setReport(next);
     } catch (err) {
-      const msg = errorMessage(err);
+      const msg = localizeBackendError(err, t);
       setCheckError(msg);
       pushToast({ kind: 'error', title: t('settings.system.checkFailed'), message: msg });
     } finally {
@@ -1072,9 +1425,19 @@ function SystemSection({ updateConfig }: { updateConfig: (patch: Parameters<type
           icon={<Download size={16} aria-hidden="true" />}
         />
         <p className="settings-lead">{t('settings.diag.exportHint')}</p>
+        <p className="settings-lead settings-report-hint">{t('settings.report.hint')}</p>
         <div className="settings-button-row">
           <Button variant="primary" icon={<Download size={15} aria-hidden="true" />} loading={diagExport.busy} onClick={() => void diagExport.run()}>
             {t('settings.diag.export')}
+          </Button>
+          <Button
+            variant="secondary"
+            icon={<LifeBuoy size={15} aria-hidden="true" />}
+            loading={reportIssue.busy}
+            onClick={() => void reportIssue.run()}
+            data-testid="report-issue-button"
+          >
+            {t('settings.report.button')}
           </Button>
         </div>
       </Card>
@@ -1221,7 +1584,7 @@ function UpdatesSection() {
           useAppStore.getState().setConfig(cfg);
         } catch (err) {
           ok = false;
-          pushToast({ kind: 'error', title: t('settings.error.saveFailed'), message: errorMessage(err) });
+          pushToast({ kind: 'error', title: t('settings.error.saveFailed'), message: localizeBackendError(err, t) });
         }
         pendingSaves.current -= 1;
         if (pendingSaves.current !== 0 || !mountedRef.current) return;
@@ -1407,7 +1770,7 @@ function UpdatesSection() {
       const res = await rpc('update:check');
       if (res) applyActionResult(res);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('settings.updates.checkFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('settings.updates.checkFailed'), message: localizeBackendError(err, t) });
       syncStatus();
     } finally {
       setActionBusy((cur) => (cur === 'check' ? null : cur));
@@ -1422,7 +1785,7 @@ function UpdatesSection() {
       const res = await rpc('update:download');
       if (res) applyActionResult(res);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('settings.updates.downloadFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('settings.updates.downloadFailed'), message: localizeBackendError(err, t) });
       syncStatus();
     } finally {
       setActionBusy((cur) => (cur === 'download' ? null : cur));
@@ -1447,13 +1810,17 @@ function UpdatesSection() {
           const res = await rpc('update:install');
           if (!res.ok) {
             setActionBusy(null);
-            pushToast({ kind: 'error', title: t('settings.updates.installFailed'), message: res.error || t('common.unknownError') });
+            pushToast({
+          kind: 'error',
+          title: t('settings.updates.installFailed'),
+          message: res.error ? localizeBackendError(res.error, t) : t('common.unknownError'),
+        });
             syncStatus();
           }
           // ok: the main process spawns the installer/helper and quits — the status event shows "installing".
         } catch (err) {
           setActionBusy(null);
-          pushToast({ kind: 'error', title: t('settings.updates.installFailed'), message: errorMessage(err) });
+          pushToast({ kind: 'error', title: t('settings.updates.installFailed'), message: localizeBackendError(err, t) });
           syncStatus();
         }
       },
@@ -1465,7 +1832,7 @@ function UpdatesSection() {
     try {
       await rpc('app:openExternal', { url: releasesUrl });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -1499,6 +1866,16 @@ function UpdatesSection() {
             checked={saved.autoCheck}
             onChange={(autoCheck) => persistUpdate({ autoCheck })}
             label={t('settings.updates.autoTitle')}
+            hideLabel
+          />
+        </SettingRow>
+        <SettingRow title={t('settings.updates.installOnQuitTitle')} text={t('settings.updates.installOnQuitText')}>
+          <Toggle
+            id="update-install-on-quit"
+            testId="updates-install-on-quit"
+            checked={typeof config?.update?.installOnQuit === 'boolean' ? config.update.installOnQuit : status.installOnQuit === true}
+            onChange={(installOnQuit) => persistUpdate({ installOnQuit })}
+            label={t('settings.updates.installOnQuitTitle')}
             hideLabel
           />
         </SettingRow>
@@ -1894,7 +2271,7 @@ function DataSection() {
         if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
       });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setLogsLoading(false);
     }
@@ -1906,7 +2283,7 @@ function DataSection() {
       const report = await rpc('app:diagnostics');
       setDiagnostics(report);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setDiagLoading(false);
     }
@@ -1922,7 +2299,7 @@ function DataSection() {
       const res = await rpc('app:openPath', { target });
       if (!res.ok) pushToast({ kind: 'error', title: t('common.error'), message: res.error ?? t('settings.data.openFailed') });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -1932,9 +2309,9 @@ function DataSection() {
     try {
       const res = await rpc('backup:export');
       if (res.ok) pushToast({ kind: 'success', title: t('settings.data.exportDone'), message: res.path });
-      else if (res.error) pushToast({ kind: 'error', title: t('settings.data.exportFailed'), message: res.error });
+      else if (res.error) pushToast({ kind: 'error', title: t('settings.data.exportFailed'), message: localizeBackendError(res.error, t) });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('settings.data.exportFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('settings.data.exportFailed'), message: localizeBackendError(err, t) });
     } finally {
       setExporting(false);
     }
@@ -1955,10 +2332,10 @@ function DataSection() {
             if (res.config) setConfig(res.config);
             pushToast({ kind: 'success', title: t('settings.data.importDone'), message: t('settings.data.importDoneHint') });
           } else if (res.error) {
-            pushToast({ kind: 'error', title: t('settings.data.importFailed'), message: res.error });
+            pushToast({ kind: 'error', title: t('settings.data.importFailed'), message: localizeBackendError(res.error, t) });
           }
         } catch (err) {
-          pushToast({ kind: 'error', title: t('settings.data.importFailed'), message: errorMessage(err) });
+          pushToast({ kind: 'error', title: t('settings.data.importFailed'), message: localizeBackendError(err, t) });
         } finally {
           setImporting(false);
         }
@@ -2122,7 +2499,7 @@ function AboutSection() {
     try {
       await rpc('app:openExternal', { url });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -2221,7 +2598,7 @@ export function SettingsView() {
         const cfg = await rpc('config:update', patch);
         setConfig(cfg);
       } catch (err) {
-        pushToast({ kind: 'error', title: t('settings.error.saveFailed'), message: errorMessage(err) });
+        pushToast({ kind: 'error', title: t('settings.error.saveFailed'), message: localizeBackendError(err, t) });
       }
     },
     [pushToast, setConfig, t],
@@ -2275,3 +2652,5 @@ export function SettingsView() {
     </div>
   );
 }
+
+export default SettingsView;

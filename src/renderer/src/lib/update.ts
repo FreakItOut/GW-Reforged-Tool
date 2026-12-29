@@ -23,6 +23,7 @@ export const DEFAULT_UPDATE_CONFIG: UpdateConfig = {
   autoCheck: true,
   feedUrl: '',
   repo: UPDATE_REPO_DEFAULT,
+  installOnQuit: false,
 };
 
 export const UPDATE_STATES: UpdateState[] = [
@@ -46,6 +47,7 @@ export function normalizeUpdateConfig(input: Partial<UpdateConfig> | null | unde
     autoCheck: typeof raw.autoCheck === 'boolean' ? raw.autoCheck : DEFAULT_UPDATE_CONFIG.autoCheck,
     feedUrl: typeof raw.feedUrl === 'string' ? raw.feedUrl : DEFAULT_UPDATE_CONFIG.feedUrl,
     repo: typeof raw.repo === 'string' && raw.repo.trim().length > 0 ? raw.repo : DEFAULT_UPDATE_CONFIG.repo,
+    installOnQuit: typeof raw.installOnQuit === 'boolean' ? raw.installOnQuit : (DEFAULT_UPDATE_CONFIG.installOnQuit ?? false),
   };
 }
 
@@ -64,6 +66,7 @@ export function createEmptyUpdateStatus(overrides: Partial<UpdateStatus> = {}): 
     source: 'none',
     canInstall: false,
     installKind: null,
+    installOnQuit: false,
     ...overrides,
   };
 }
@@ -124,6 +127,7 @@ export function normalizeUpdateStatus(
     source,
     canInstall: input.canInstall === true,
     installKind,
+    installOnQuit: input.installOnQuit === true,
   };
 }
 

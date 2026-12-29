@@ -11,9 +11,10 @@ import {
   safeStorage,
   shell,
 } from 'electron';
-import type { AppConfig, GameStatus } from '@shared/contracts';
+import type { AppConfig, GameStatus, UpdateStatus } from '@shared/contracts';
 import { isPortableWindowsRun, resolveWindowsAppUserModelId } from '@shared/domain/appIdentity';
 import { shouldAutoMinimize } from '@shared/domain/autoMinimize';
+import { resolveFirstRunLocale } from '@shared/domain/firstRunLocale';
 import { registerIpc, broadcast, type IpcContext } from './ipc';
 import { isDevEnvironment, setupAppMenu } from './menu';
 import { WindowManager, hudAllowed } from './windows';
@@ -70,6 +71,7 @@ if (appUserModelId) {
 
 let windows: WindowManager | null = null;
 let shutdownApp: (() => void) | null = null;
+let tryInstallOnQuit: (() => boolean) | null = null;
 let portableShortcutCleanupDone = false;
 
 /**
@@ -162,7 +164,9 @@ function bootstrap(): void {
     characterName: null,
     autoRestarts: 0,
   };
-  let refreshTray: (config: AppConfig, game: GameStatus) => void = () => undefined;
+  let lastUpdateStatus: UpdateStatus | null = null;
+  let refreshTray: (config: AppConfig, game: GameStatus, updateStatus?: UpdateStatus | null) => void =
+    () => undefined;
   let minimizeMain: () => void = () => undefined;
 
   // Services referenced lazily from the emit wrapper are declared before the first emit can fire.
@@ -200,6 +204,14 @@ function bootstrap(): void {
         logger.warn('Mods game-folder check failed', err instanceof Error ? err.message : undefined);
       }
     }
+    if ((event as string) === 'update:status') {
+      lastUpdateStatus = payload as unknown as UpdateStatus;
+      try {
+        refreshTray(configService.getConfig(), lastGameState, lastUpdateStatus);
+      } catch {
+        /* tray may not exist yet */
+      }
+    }
     broadcast(event, payload);
   };
 
@@ -229,6 +241,16 @@ function bootstrap(): void {
     logger,
     emit,
     getHasWebhook: () => secretsService.getStatus().discordWebhook,
+    // Fresh profile only: German OS display language → 'de', otherwise 'en'; env override wins.
+    getFirstRunLocale: () => {
+      let systemLocale: string | undefined;
+      try {
+        systemLocale = app.getLocale();
+      } catch {
+        systemLocale = undefined;
+      }
+      return resolveFirstRunLocale(systemLocale, process.env);
+    },
   });
   configService.init();
 
@@ -254,6 +276,9 @@ function bootstrap(): void {
       // User closed the HUD window (Alt+F4 etc.): persist hudOpen=false without re-creating it.
       hudController?.handleWindowClosedByUser();
     },
+    onHudBoundsChanged: (bounds) => {
+      hudController?.handleBoundsChanged(bounds);
+    },
   });
   windows = windowManager;
   minimizeMain = () => windowManager.minimizeMain();
@@ -266,12 +291,19 @@ function bootstrap(): void {
       canOpen: () => windowManager.getMainWindow() !== null,
       isOpen: () => windowManager.isHudOpen(),
       toggle: (open) => windowManager.toggleHud(open),
+      setOptions: (options) => windowManager.setHudOptions(options),
+      resetPosition: () => {
+        windowManager.resetHudPosition();
+      },
     },
     getConfig: () => configService.getConfig(),
     updateConfig: (patch) => configService.update(patch),
     logger,
   });
   hudController = controller;
+  // Seed the window layer with persisted HUD options (opacity/click-through/bounds); the main
+  // window does not exist yet, so this never opens the HUD here.
+  controller.syncFromConfig(configService.getConfig());
 
   const notificationService = new NotificationService({
     userDataPath,
@@ -391,6 +423,7 @@ function bootstrap(): void {
     getConfig: () => configService.getConfig(),
     getQuotes: () => quotes.getSnapshot(),
     refreshQuotesFn: () => quotes.refresh(),
+    getPriceHistory: (payload) => quotes.getPriceHistory(payload),
     getDiscordWebhook: () => secretsService.getSecret('discordWebhook'),
     notificationService,
     emit,
@@ -513,6 +546,45 @@ function bootstrap(): void {
     logger,
   });
 
+  // ── 5b. install-on-quit (update.installOnQuit) ───────────────────────────
+  // When enabled AND a downloaded, SHA-256-verified update is ready, quitting first launches the
+  // existing validated install flow (UpdateService.install re-hashes the file) instead of exiting.
+  // Returns true when the quit was captured; the install flow later calls quitFn → app.quit for
+  // the real shutdown. Failed installs fall through to a normal quit (never traps the user).
+  let quitInstallInFlight = false;
+  let quitInstallFailed = false;
+  const maybeInstallOnQuit = (): boolean => {
+    if (quitInstallInFlight || quitInstallFailed) return false;
+    const svc = updateService;
+    if (!svc) return false;
+    let eligible = false;
+    try {
+      eligible = svc.shouldInstallOnQuit();
+    } catch {
+      eligible = false;
+    }
+    if (!eligible) return false;
+    quitInstallInFlight = true;
+    const resumeNormalQuit = (): void => {
+      quitInstallInFlight = false;
+      quitInstallFailed = true;
+      try {
+        shutdownApp?.();
+      } catch {
+        /* ignore */
+      }
+      app.quit();
+    };
+    void svc
+      .installOnQuit()
+      .then((result) => {
+        if (!result.ok) resumeNormalQuit();
+      })
+      .catch(() => resumeNormalQuit());
+    return true;
+  };
+  tryInstallOnQuit = maybeInstallOnQuit;
+
   // ── 6. atomic shutdown ───────────────────────────────────────────────────
   let ipcCleanup: (() => void) | null = null;
   let configUnsubscribe: (() => void) | null = null;
@@ -596,6 +668,7 @@ function bootstrap(): void {
     hud: controller,
     showMain: () => windowManager.showMain(),
     quit: () => {
+      if (maybeInstallOnQuit()) return;
       shutdown();
       app.quit();
     },
@@ -608,11 +681,15 @@ function bootstrap(): void {
   const mainWindow = windowManager.createMainWindow(startConfig.theme.mode, { minimize: startMinimized });
   setupAppMenu(isDev);
 
-  refreshTray = (config: AppConfig, game: GameStatus): void => {
-    windowManager.updateTray(config, game);
+  refreshTray = (config: AppConfig, game: GameStatus, updateStatus?: UpdateStatus | null): void => {
+    windowManager.updateTray(config, game, updateStatus ?? lastUpdateStatus ?? updateService?.getStatus() ?? null);
   };
   windowManager.createTray({
     onOpen: () => windowManager.showMain(),
+    onOpenUpdate: () => {
+      windowManager.showMain();
+      broadcast('navigate', 'settings');
+    },
     onToggleGame: () => {
       const status = gameLauncher.getStatus();
       if (status.state === 'running' || status.state === 'starting') {
@@ -627,11 +704,13 @@ function bootstrap(): void {
       controller.setOpen(!windowManager.isHudOpen());
     },
     onQuit: () => {
+      if (maybeInstallOnQuit()) return;
       shutdown();
       app.quit();
     },
   });
-  refreshTray(startConfig, lastGameState);
+  lastUpdateStatus = updates.getStatus();
+  refreshTray(startConfig, lastGameState, lastUpdateStatus);
 
   configUnsubscribe = configService.subscribe((nextConfig, previousConfig) => {
     try {
@@ -676,7 +755,12 @@ function bootstrap(): void {
         logger.warn('auto-enter cancel failed', err instanceof Error ? err.message : undefined);
       }
     }
-    if (nextConfig.window.hudOpen !== previousConfig.window.hudOpen) {
+    const hudSettingsChanged =
+      nextConfig.window.hudOpacity !== previousConfig.window.hudOpacity ||
+      nextConfig.window.hudClickThrough !== previousConfig.window.hudClickThrough ||
+      JSON.stringify(nextConfig.window.hudBounds ?? null) !==
+        JSON.stringify(previousConfig.window.hudBounds ?? null);
+    if (nextConfig.window.hudOpen !== previousConfig.window.hudOpen || hudSettingsChanged) {
       try {
         controller.syncFromConfig(nextConfig);
       } catch (err) {
@@ -698,7 +782,7 @@ function bootstrap(): void {
     const openHudWhenReady = (): void => {
       const current = configService.getConfig();
       if (current.window.hudOpen && hudAllowed() && windowManager.getMainWindow()) {
-        windowManager.toggleHud(true);
+        controller.syncFromConfig(current);
       }
     };
     if (mainWindow.isVisible()) openHudWhenReady();
@@ -724,7 +808,17 @@ function bootstrap(): void {
   logger.info(`Startup complete (userData: ${userDataPath})`);
 }
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  // update.installOnQuit: capture the quit once when a verified downloaded update is ready.
+  // The installer flow quits the app again after launching; that second quit passes through.
+  try {
+    if (tryInstallOnQuit?.()) {
+      event.preventDefault();
+      return;
+    }
+  } catch {
+    /* never block quitting on updater errors */
+  }
   try {
     shutdownApp?.();
   } catch {

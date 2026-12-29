@@ -141,12 +141,14 @@ describe('UpdatesSection (P3-7) unmount flush', () => {
       autoCheck: true,
       repo: 'NewOwner/NewRepo',
       feedUrl: 'https://example.com/latest.json',
+      installOnQuit: false,
     });
     // Persisted through the normal serialized config path.
     expect(useAppStore.getState().config?.update).toEqual({
       autoCheck: true,
       repo: 'NewOwner/NewRepo',
       feedUrl: 'https://example.com/latest.json',
+      installOnQuit: false,
     });
     // Give a late debounce timer a chance to fire: the flush must not be duplicated.
     await new Promise((r) => setTimeout(r, 720));

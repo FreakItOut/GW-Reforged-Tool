@@ -55,6 +55,8 @@ export interface ThemeConfig {
   mode: ThemeMode;
   accent: AccentId;
   density: Density;
+  /** Font scale 0.85–1.3 (default 1.0, rounded to 2 decimals). Always written by the backend. */
+  fontScale?: number;
 }
 
 export interface NotificationConfig {
@@ -200,12 +202,43 @@ export interface ApiConfig {
 }
 
 export interface UpdateConfig {
-  /** Check for a newer version automatically after startup. */
+  /** Check for a newer version automatically after startup (and every 24 h while running). */
   autoCheck: boolean;
   /** Optional custom latest.json manifest URL. Empty = use GitHub Releases of `repo`. */
   feedUrl: string;
   /** GitHub repository (owner/name) for releases when `feedUrl` is empty. */
   repo: string;
+  /**
+   * When true, quitting the app launches the verified, already downloaded update installer first
+   * (v1.0.2+). Default false. Optional in the type so pre-existing renderer/demo config literals
+   * stay valid; the backend always writes a boolean.
+   */
+  installOnQuit?: boolean;
+}
+
+/** Saved Focus-HUD rectangle in DIP (virtual-screen coordinates, may be negative). */
+export interface HudBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Payload of `hud:setOptions` (both fields optional; numeric opacity is clamped to 0.3–1.0). */
+export interface HudOptionsPatch {
+  opacity?: number;
+  clickThrough?: boolean;
+}
+
+/** Result of `hud:getOptions`, `hud:setOptions` and `hud:resetPosition`. */
+export interface HudOptionsState {
+  open: boolean;
+  /** 0.3–1.0 (default 1.0). */
+  opacity: number;
+  /** True = mouse events pass through the HUD (default false). */
+  clickThrough: boolean;
+  /** Persisted bounds, or null after reset / fresh profile. */
+  bounds: HudBounds | null;
 }
 
 export interface WindowConfig {
@@ -216,6 +249,12 @@ export interface WindowConfig {
   hudOpen: boolean;
   /** Minimize the main window when the game transitions to `running` after launch. */
   autoMinimizeOnGameStart: boolean;
+  /** Focus-HUD opacity 0.3–1.0 (default 1.0). Always written by the backend. */
+  hudOpacity?: number;
+  /** Focus-HUD click-through (default false). Always written by the backend. */
+  hudClickThrough?: boolean;
+  /** Last Focus-HUD bounds, persisted (debounced) on move/resize; null = center on open. */
+  hudBounds?: HudBounds | null;
 }
 
 export interface AppConfig {
@@ -341,7 +380,21 @@ export interface ModToolInfo {
   applied: boolean;
   error: string | null;
   notes: string[];
+  /**
+   * GWToolbox++ binary verification (present only for `id === 'gwtoolbox'` when installed;
+   * computed for `GWToolbox.exe` and cached per path+mtime+size).
+   */
+  signatureStatus?: GWToolboxSignatureStatus;
+  /** Subject of the Authenticode signer certificate, or null when unsigned/unavailable. */
+  signerSubject?: string | null;
+  /** SHA-256 (lowercase hex) of the installed `GWToolbox.exe`, or null when unreadable. */
+  sha256?: string | null;
+  /** Whether `GWToolbox.exe` is a valid 32-bit (x86) PE image. */
+  peValid?: boolean;
 }
+
+/** Authenticode result for `GWToolbox.exe`: valid signed, unsigned (no cert), invalid/rejected, or unverifiable. */
+export type GWToolboxSignatureStatus = 'valid' | 'unsigned' | 'invalid' | 'unknown';
 
 export interface TpfMod {
   id: string;
@@ -507,6 +560,42 @@ export interface TraderQuotesSnapshot {
   entries: TraderQuoteEntry[];
   source: 'live' | 'cache' | 'none';
   error?: string | null;
+}
+
+/** One persisted trader-price sample (`price = sell ?? buy`, gold, finite > 0). */
+export interface TradePricePoint {
+  /** Sample time, epoch milliseconds. */
+  t: number;
+  price: number;
+}
+
+/** Result of `trade:priceHistory` (7-day trend, clamped 1–14 days). */
+export interface TradePriceHistory {
+  /** Server time of the query, epoch milliseconds. */
+  generatedAt: number;
+  /** Effective window in days (1–14, default 7). */
+  days: number;
+  /** Only keys with at least one data point in the window, ascending by `t`. */
+  series: Record<string, TradePricePoint[]>;
+}
+
+/** Payload of `trade:priceHistory`. */
+export interface TradePriceHistoryRequest {
+  /** Optional subset of trader quote keys (max 500); omitted/empty = all keys with data. */
+  keys?: string[];
+  /** Window in days, clamped to 1–14 (default 7). */
+  days?: number;
+}
+
+/** Result of `trade:exportCsv` (native save dialog). */
+export interface TradeCsvExportResult {
+  canceled: boolean;
+  /** Written file path when `canceled === false`. */
+  path?: string;
+  /** Number of trade messages written (excluding the header row). */
+  rows?: number;
+  /** Number of corrupt/partial JSONL lines skipped. */
+  skipped?: number;
 }
 
 export interface TradeState {
@@ -979,6 +1068,8 @@ export interface UpdateStatus {
   source: 'github' | 'custom' | 'none';
   canInstall: boolean;
   installKind: UpdateAssetKind | 'dev' | null;
+  /** Mirror of `config.update.installOnQuit` (always present in backend responses). */
+  installOnQuit?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1154,6 +1245,8 @@ export interface RpcMap {
     res: TradeMessage[];
   };
   'trade:refreshQuotes': { req: void; res: TraderQuotesSnapshot };
+  'trade:priceHistory': { req: TradePriceHistoryRequest | void; res: TradePriceHistory };
+  'trade:exportCsv': { req: void; res: TradeCsvExportResult };
   'trade:clearHistory': { req: void; res: TradeState };
 
   'events:getState': { req: void; res: EventsState };
@@ -1164,6 +1257,9 @@ export interface RpcMap {
   'builds:delete': { req: { id: string }; res: BuildsState };
 
   'hud:setOpen': { req: { open: boolean }; res: { open: boolean } };
+  'hud:getOptions': { req: void; res: HudOptionsState };
+  'hud:setOptions': { req: HudOptionsPatch; res: HudOptionsState };
+  'hud:resetPosition': { req: void; res: HudOptionsState };
 
   'bridge:getSnapshot': { req: void; res: BridgeSnapshot };
   'bridge:rescan': { req: void; res: BridgeSnapshot };

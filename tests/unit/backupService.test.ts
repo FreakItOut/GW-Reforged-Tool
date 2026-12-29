@@ -151,7 +151,7 @@ describe('BackupService – import', () => {
     expect(result.ok).toBe(true);
     const cfg = result.config as AppConfig;
     expect(cfg.locale).toBe('en');
-    expect(cfg.theme).toEqual({ mode: 'light', accent: 'crimson', density: 'compact' });
+    expect(cfg.theme).toEqual({ mode: 'light', accent: 'crimson', density: 'compact', fontScale: 1 });
     expect(cfg.trade.historyLimit).toBe(1000);
     expect(cfg.api).toEqual({ mode: 'off', bridge: { enabled: false, injectOnLaunch: false, pollIntervalMs: 2000, entityRange: 900, maxEntities: 50 } });
     expect(cfg.window.hudOpen).toBe(true); // preserved from current config

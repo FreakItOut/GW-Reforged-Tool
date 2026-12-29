@@ -3,7 +3,7 @@ import { BellRing, CalendarDays, Clock, ExternalLink, Sparkles } from 'lucide-re
 import type { EventConfig, GameEventInfo } from '@shared/contracts';
 import { useAppStore } from '@renderer/store';
 import { useT, useLocale } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import {
   formatDate,
   formatDateTime,
@@ -15,6 +15,7 @@ import { useClock } from '@renderer/lib/hooks';
 import { eventCategoryLabel, eventDescription, eventTitle } from '@renderer/lib/events';
 import { motifKindForEvent, EventMotif } from '@renderer/components/EventMotif';
 import { Badge, Button, Card, EmptyState, PageHeader, SectionHeader, Select, Toggle, cx } from '@renderer/components/ui';
+import { localizeBackendError } from '@renderer/lib/errors';
 
 function secondsLeft(ev: GameEventInfo, clock: number, kind: 'end' | 'start'): number {
   const target = new Date(kind === 'end' ? ev.end : ev.start).getTime();
@@ -36,7 +37,7 @@ function EventHero({ ev, clock, featured }: { ev: GameEventInfo; clock: number; 
     try {
       await rpc('app:openExternal', { url: ev.wikiUrl });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -95,7 +96,7 @@ function TimelineItem({ ev, clock, index }: { ev: GameEventInfo; clock: number; 
     try {
       await rpc('app:openExternal', { url: ev.wikiUrl });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -167,7 +168,7 @@ export function EventsView() {
       const cfg = await rpc('config:update', { events: next });
       setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setSaving(false);
     }
@@ -285,3 +286,5 @@ export function EventsView() {
     </div>
   );
 }
+
+export default EventsView;

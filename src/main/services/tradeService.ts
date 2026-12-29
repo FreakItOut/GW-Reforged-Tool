@@ -9,6 +9,7 @@ import type {
   TradeAlertHit,
   TradeChannel,
   TradeMessage,
+  TradePriceHistory,
   TradeState,
   TradeStatus,
 } from '@shared/contracts';
@@ -102,6 +103,8 @@ export interface TradeServiceOptions {
   getConfig: () => AppConfig;
   getQuotes: () => TraderQuotesSnapshot;
   refreshQuotesFn: () => Promise<TraderQuotesSnapshot>;
+  /** Reads the 7–14 day trader price history from the quotes service. */
+  getPriceHistory?: (payload: unknown) => TradePriceHistory;
   getDiscordWebhook?: () => string | null;
   notificationService?: { notify(input: NotifyInput): unknown };
   emit?: EmitFn;
@@ -732,6 +735,12 @@ export class TradeService {
 
   refreshQuotes(): Promise<TraderQuotesSnapshot> {
     return this.options.refreshQuotesFn();
+  }
+
+  /** Persisted trader price history (`trade:priceHistory`); empty series when unavailable. */
+  priceHistory(payload: unknown): TradePriceHistory {
+    if (this.options.getPriceHistory) return this.options.getPriceHistory(payload);
+    return { generatedAt: this.now().getTime(), days: 7, series: {} };
   }
 
   /** Clear in-memory messages + the persisted JSONL file (channels stay connected). */

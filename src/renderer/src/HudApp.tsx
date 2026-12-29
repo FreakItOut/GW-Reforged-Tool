@@ -3,6 +3,7 @@ import { Activity, Clock, HeartPulse, RotateCw, X, Zap } from 'lucide-react';
 import type { AppConfig, BridgeSnapshot, GameStatus, TradeAlertHit } from '@shared/contracts';
 import { computeEvents } from '@shared/domain/events';
 import { bridgeMode, errorMessage, hasBridge, on, rpc } from '@renderer/lib/bridge';
+import { applyFontScale } from '@renderer/lib/fontScale';
 import { createEmptyBridgeSnapshot } from '@renderer/lib/live';
 import { translate } from '@renderer/i18n';
 import { formatClock, formatDuration } from '@renderer/lib/format';
@@ -137,7 +138,8 @@ export function HudApp() {
     document.documentElement.dataset.theme = 'dark';
     document.documentElement.dataset.accent = accent;
     document.documentElement.lang = locale;
-  }, [accent, locale]);
+    applyFontScale(state.config?.theme.fontScale);
+  }, [accent, locale, state.config?.theme.fontScale]);
 
   const running = state.gameStatus.state === 'running' && !!state.gameStatus.startedAt;
   const now = useLiveNow(running, 1000);
@@ -223,7 +225,7 @@ export function HudApp() {
     return (
       <div className="hud-card hud-offline">
         <div className="hud-row hud-row-main">
-          <span className="hud-api-dot tone-warning" aria-hidden="true" />
+          <span className="hud-api-dot tone-warning" data-shape="idle" aria-hidden="true" />
           <span className="hud-offline-text">{offlineText}</span>
           <span className="hud-spacer" />
           {running && (
@@ -303,7 +305,7 @@ export function HudApp() {
             <Clock size={12} aria-hidden="true" /> {formatClock(sessionSeconds)}
           </span>
         )}
-        <span className="hud-api-dot tone-success" title={apiOnlineLabel} aria-label={apiOnlineLabel} />
+        <span className="hud-api-dot tone-success" data-shape="online" title={apiOnlineLabel} aria-label={apiOnlineLabel} />
       </div>
 
       {ticker && (

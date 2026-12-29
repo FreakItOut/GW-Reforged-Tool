@@ -6,11 +6,19 @@ import {
   Tray,
   nativeImage,
   nativeTheme,
+  screen,
   shell,
   type MenuItemConstructorOptions,
   type NativeImage,
 } from 'electron';
-import type { AppConfig, GameStatus } from '@shared/contracts';
+import type { AppConfig, GameStatus, HudBounds, UpdateStatus } from '@shared/contracts';
+import {
+  clampHudOpacity,
+  normalizeHudBounds,
+  resolveHudBoundsOnDisplays,
+  type DisplayWorkArea,
+} from '@shared/domain/hudGeometry';
+import { resolveTrayUpdateHint } from '@shared/domain/updateHint';
 import { isAllowedNavigation } from './navigation';
 
 export const TITLEBAR_OVERLAY_HEIGHT = 46;
@@ -73,6 +81,8 @@ export interface TrayHandlers {
   onOpen(): void;
   onToggleGame(): void;
   onToggleHud(): void;
+  /** Click on the "Update verfügbar" tray item: focus main window and open Settings → Updates. */
+  onOpenUpdate?(): void;
   onQuit(): void;
 }
 
@@ -82,9 +92,19 @@ export interface WindowManagerOptions {
   rendererUrl?: string;
   /** Called when the user closes the HUD window without going through the app. */
   onHudClosed?: () => void;
+  /** Called (debounced) after the user moved/resized the HUD, with the new bounds. */
+  onHudBoundsChanged?: (bounds: HudBounds) => void;
   /** Disable the HUD entirely (GW_REFORGED_NO_HUD=1). */
   noHud?: boolean;
 }
+
+interface HudWindowOptionsState {
+  opacity: number;
+  clickThrough: boolean;
+  bounds: HudBounds | null;
+}
+
+const HUD_BOUNDS_PERSIST_DEBOUNCE_MS = 300;
 
 interface WindowConfigSnapshot {
   minimize: boolean;
@@ -108,11 +128,22 @@ export class WindowManager {
   private trayHandlers: TrayHandlers | null = null;
   private hudClosingInternally = false;
   private destroyed = false;
+  private hudOptions: HudWindowOptionsState = { opacity: 1, clickThrough: false, bounds: null };
+  private hudBoundsTimer: NodeJS.Timeout | null = null;
+  private lastProgrammaticHudBounds: HudBounds | null = null;
+  private readonly displayChangeListener = (): void => this.reclampHudToDisplays();
 
   constructor(options: WindowManagerOptions) {
     this.options = options;
     this.options.rendererUrl = options.rendererUrl ?? process.env.ELECTRON_RENDERER_URL;
     this.options.noHud = options.noHud ?? process.env.GW_REFORGED_NO_HUD === '1';
+    try {
+      screen.on('display-added', this.displayChangeListener);
+      screen.on('display-removed', this.displayChangeListener);
+      screen.on('display-metrics-changed', this.displayChangeListener);
+    } catch {
+      /* screen unavailable (headless/tests) */
+    }
   }
 
   getMainWindow(): BrowserWindow | null {
@@ -218,6 +249,7 @@ export class WindowManager {
     }
     const hud = this.hudWindow;
     this.hudWindow = null;
+    this.clearHudBoundsTimer();
     if (hud && !hud.isDestroyed()) {
       this.hudClosingInternally = true;
       try {
@@ -227,6 +259,71 @@ export class WindowManager {
       }
     }
     return false;
+  }
+
+  /**
+   * Store HUD options (opacity 0.3–1.0, click-through, persisted bounds) and apply them live to
+   * the HUD window when it exists. `bounds: null` clears the stored rectangle (next open centers
+   * on the primary display).
+   */
+  setHudOptions(options: { opacity?: number; clickThrough?: boolean; bounds?: HudBounds | null }): void {
+    if (options.opacity !== undefined) this.hudOptions.opacity = clampHudOpacity(options.opacity);
+    if (options.clickThrough !== undefined) this.hudOptions.clickThrough = options.clickThrough === true;
+    if (options.bounds !== undefined) this.hudOptions.bounds = normalizeHudBounds(options.bounds);
+    const hud = this.getHudWindow();
+    if (!hud) return;
+    try {
+      hud.setOpacity(this.hudOptions.opacity);
+    } catch {
+      /* ignore opacity errors on unsupported platforms */
+    }
+    try {
+      hud.setIgnoreMouseEvents(this.hudOptions.clickThrough, { forward: true });
+    } catch {
+      /* ignore click-through errors */
+    }
+    if (options.bounds !== undefined) {
+      this.applyHudBounds(hud, resolveHudBoundsOnDisplays(this.hudOptions.bounds, ...this.currentDisplays()));
+    }
+  }
+
+  /** Clear the stored rectangle and (when open) re-center the HUD on the primary display. */
+  resetHudPosition(): HudBounds {
+    this.hudOptions.bounds = null;
+    const resolved = resolveHudBoundsOnDisplays(null, ...this.currentDisplays());
+    const hud = this.getHudWindow();
+    if (hud) this.applyHudBounds(hud, resolved);
+    return resolved;
+  }
+
+  /** Re-clamp the open HUD into the connected displays after a display change. */
+  reclampHudToDisplays(): void {
+    const hud = this.getHudWindow();
+    if (!hud || this.destroyed) return;
+    try {
+      const current = hud.getBounds();
+      const resolved = resolveHudBoundsOnDisplays(
+        { x: current.x, y: current.y, width: current.width, height: current.height },
+        ...this.currentDisplays(),
+      );
+      if (
+        resolved.x === current.x &&
+        resolved.y === current.y &&
+        resolved.width === current.width &&
+        resolved.height === current.height
+      ) {
+        return;
+      }
+      this.hudOptions.bounds = resolved;
+      this.applyHudBounds(hud, resolved);
+      try {
+        this.options.onHudBoundsChanged?.(resolved);
+      } catch {
+        /* ignore persistence errors */
+      }
+    } catch {
+      /* ignore display clamp errors */
+    }
   }
 
   /** Update titlebar overlay + background colors for the current config theme. */
@@ -260,14 +357,24 @@ export class WindowManager {
     }
   }
 
-  updateTray(config: AppConfig, game: GameStatus): void {
+  updateTray(config: AppConfig, game: GameStatus, updateStatus?: UpdateStatus | null): void {
     const tray = this.tray;
     const handlers = this.trayHandlers;
     if (!tray || !handlers || tray.isDestroyed()) return;
     const de = config.locale === 'de';
     const running = game.state === 'running';
     const canToggle = game.state === 'running' || game.state === 'stopped';
+    const updateHint = resolveTrayUpdateHint(config.locale, updateStatus);
     const template: MenuItemConstructorOptions[] = [
+      ...(updateHint
+        ? [
+            {
+              label: updateHint,
+              click: () => handlers.onOpenUpdate?.() ?? handlers.onOpen(),
+            } as MenuItemConstructorOptions,
+            { type: 'separator' } as MenuItemConstructorOptions,
+          ]
+        : []),
       { label: de ? 'Öffnen' : 'Open', click: () => handlers.onOpen() },
       {
         label: running || game.state === 'starting' ? (de ? 'Spiel stoppen' : 'Stop game') : de ? 'Spiel starten' : 'Start game',
@@ -288,13 +395,27 @@ export class WindowManager {
     } catch {
       /* ignore tray menu errors */
     }
+    try {
+      tray.setToolTip(updateHint ? `GW Reforged Tool — ${updateHint}` : 'GW Reforged Tool');
+    } catch {
+      /* ignore tooltip errors */
+    }
   }
 
   /** Destroy HUD + tray (app shutdown). Does not trigger the user-close HUD callback. */
   destroy(): void {
     this.destroyed = true;
+    try {
+      screen.removeListener('display-added', this.displayChangeListener);
+      screen.removeListener('display-removed', this.displayChangeListener);
+      screen.removeListener('display-metrics-changed', this.displayChangeListener);
+    } catch {
+      /* ignore */
+    }
+    this.clearHudBoundsTimer();
     const hud = this.hudWindow;
     this.hudWindow = null;
+    this.clearHudBoundsTimer();
     if (hud && !hud.isDestroyed()) {
       this.hudClosingInternally = true;
       try {
@@ -318,12 +439,70 @@ export class WindowManager {
 
   // ── internals ─────────────────────────────────────────────────────────────
 
+  private currentDisplays(): [DisplayWorkArea[], DisplayWorkArea] {
+    let displays: DisplayWorkArea[] = [];
+    let primary: DisplayWorkArea = { x: 0, y: 0, width: 1920, height: 1080 };
+    try {
+      const all = screen.getAllDisplays();
+      displays = all.map((d) => ({ x: d.workArea.x, y: d.workArea.y, width: d.workArea.width, height: d.workArea.height }));
+      const p = screen.getPrimaryDisplay();
+      primary = { x: p.workArea.x, y: p.workArea.y, width: p.workArea.width, height: p.workArea.height };
+      if (displays.length === 0) displays = [primary];
+    } catch {
+      displays = [primary];
+    }
+    return [displays, primary];
+  }
+
+  private applyHudBounds(hud: BrowserWindow, bounds: HudBounds): void {
+    try {
+      if (hud.isDestroyed()) return;
+      this.lastProgrammaticHudBounds = { ...bounds };
+      hud.setBounds(bounds);
+    } catch {
+      /* ignore bounds errors */
+    }
+  }
+
+  private clearHudBoundsTimer(): void {
+    if (this.hudBoundsTimer) {
+      clearTimeout(this.hudBoundsTimer);
+      this.hudBoundsTimer = null;
+    }
+  }
+
+  private scheduleHudBoundsPersist(): void {
+    if (this.destroyed || !this.options.onHudBoundsChanged) return;
+    this.clearHudBoundsTimer();
+    this.hudBoundsTimer = setTimeout(() => {
+      this.hudBoundsTimer = null;
+      const hud = this.getHudWindow();
+      if (!hud || this.destroyed) return;
+      try {
+        const b = hud.getBounds();
+        const last = this.lastProgrammaticHudBounds;
+        this.lastProgrammaticHudBounds = null;
+        if (last && last.x === b.x && last.y === b.y && last.width === b.width && last.height === b.height) {
+          return;
+        }
+        const normalized = normalizeHudBounds({ x: b.x, y: b.y, width: b.width, height: b.height });
+        if (normalized) this.options.onHudBoundsChanged?.(normalized);
+      } catch {
+        /* ignore */
+      }
+    }, HUD_BOUNDS_PERSIST_DEBOUNCE_MS);
+    this.hudBoundsTimer.unref?.();
+  }
+
   private createHudWindow(): BrowserWindow | null {
     const iconPath = resolveIconPath();
     try {
+      const resolved = resolveHudBoundsOnDisplays(this.hudOptions.bounds, ...this.currentDisplays());
       const hud = new BrowserWindow({
-        width: 420,
-        height: 200,
+        x: resolved.x,
+        y: resolved.y,
+        width: resolved.width,
+        height: resolved.height,
         show: false,
         frame: false,
         transparent: true,
@@ -346,18 +525,34 @@ export class WindowManager {
           spellcheck: false,
         },
       });
+      this.lastProgrammaticHudBounds = { ...resolved };
       try {
         hud.setAlwaysOnTop(true, 'floating');
       } catch {
         hud.setAlwaysOnTop(true);
       }
+      try {
+        hud.setOpacity(this.hudOptions.opacity);
+      } catch {
+        /* ignore */
+      }
+      try {
+        hud.setIgnoreMouseEvents(this.hudOptions.clickThrough, { forward: true });
+      } catch {
+        /* ignore */
+      }
       this.hardenWebContents(hud);
       hud.once('ready-to-show', () => {
         if (!hud.isDestroyed()) hud.show();
       });
+      hud.on('moved', () => this.scheduleHudBoundsPersist());
+      hud.on('resize', () => this.scheduleHudBoundsPersist());
       hud.on('closed', () => {
         const wasCurrent = this.hudWindow === hud;
-        if (wasCurrent) this.hudWindow = null;
+        if (wasCurrent) {
+          this.hudWindow = null;
+          this.clearHudBoundsTimer();
+        }
         if (wasCurrent && !this.hudClosingInternally && !this.destroyed) {
           try {
             this.options.onHudClosed?.();

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import type {
   GWToolboxPluginsState,
+  GWToolboxSignatureStatus,
   ModActionType,
   ModConflict,
   ModId,
@@ -38,10 +39,10 @@ import type {
 } from '@shared/contracts';
 import { useAppStore } from '@renderer/store';
 import { useT, useLocale, type TranslationKey } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import { formatBytes, formatDateTime, formatRelativeTime } from '@renderer/lib/format';
 import { useClock } from '@renderer/lib/hooks';
-import { conflictText, localizeModError } from '@renderer/lib/errors';
+import { conflictText, localizeBackendError, localizeModError } from '@renderer/lib/errors';
 import { backupGameDirMismatch, gameDirChangeInfo } from '@renderer/lib/mods';
 import {
   Badge,
@@ -57,6 +58,7 @@ import {
   Segmented,
   Toggle,
   cx,
+  type BadgeTone,
 } from '@renderer/components/ui';
 
 const TOOL_VISUAL: Record<ModId, { icon: typeof Wrench; tone: string; kindKey: TranslationKey }> = {
@@ -77,6 +79,15 @@ const TOOL_TEXT_KEY: Record<ModId, { tagline: TranslationKey; description: Trans
 };
 
 const D3D9_PROXIES: ModId[] = ['gmod', 'dxvk', 'reshade'];
+
+/** GWToolbox++ Authenticode verification badge mapping (informational only — never blocks start). */
+const VERIFY_STATUSES: readonly GWToolboxSignatureStatus[] = ['valid', 'unsigned', 'invalid', 'unknown'];
+const VERIFY_META: Record<GWToolboxSignatureStatus, { tone: BadgeTone; labelKey: TranslationKey }> = {
+  valid: { tone: 'success', labelKey: 'mods.verify.valid' },
+  unsigned: { tone: 'neutral', labelKey: 'mods.verify.unsigned' },
+  invalid: { tone: 'danger', labelKey: 'mods.verify.invalid' },
+  unknown: { tone: 'neutral', labelKey: 'mods.verify.unknown' },
+};
 
 /* ───────────────────────────── Tool card ───────────────────────────── */
 
@@ -111,6 +122,26 @@ function ToolCard({
   const tagline = localized(textKeys.tagline, tool.tagline);
   const description = localized(textKeys.description, tool.description);
   const note = localized(textKeys.note, tool.notes[0] ?? '');
+
+  // GWToolbox++ binary verification (only when the backend supplied `signatureStatus`).
+  const verifyStatus: GWToolboxSignatureStatus | null =
+    tool.id === 'gwtoolbox' && tool.installed && tool.signatureStatus && VERIFY_STATUSES.includes(tool.signatureStatus)
+      ? tool.signatureStatus
+      : null;
+  const verify = verifyStatus ? VERIFY_META[verifyStatus] : null;
+  const verifySha = typeof tool.sha256 === 'string' ? tool.sha256.trim().toLowerCase() : '';
+  const shortSha = verifySha.length > 12 ? `${verifySha.slice(0, 12)}…` : verifySha;
+  const verifyTitle = verify
+    ? [
+        t(verify.labelKey),
+        tool.signerSubject ? t('mods.verify.signer', { signer: tool.signerSubject }) : '',
+        verifySha ? t('mods.verify.shaLabel', { hash: verifySha }) : '',
+        tool.peValid === false ? t('mods.verify.peInvalid') : '',
+        t('mods.verify.hint'),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : undefined;
 
   let stateBadge: { tone: 'neutral' | 'success' | 'warning' | 'danger' | 'info'; label: string };
   if (tool.error && !tool.installed) stateBadge = { tone: 'danger', label: t('mods.state.error') };
@@ -165,6 +196,22 @@ function ToolCard({
           <span>{manual ? t('mods.meta.manual') : t('mods.meta.auto')}</span>
         </span>
       </div>
+
+      {verify && verifyStatus && (
+        <div className="mod-verify" data-verify={verifyStatus}>
+          <div className="mod-verify-line">
+            <Badge tone={verify.tone} testId="gwtoolbox-verification" dataStatus={verifyStatus} title={verifyTitle}>
+              {t(verify.labelKey)}
+            </Badge>
+            {shortSha && (
+              <span className="mod-verify-sha mono" title={t('mods.verify.shaLabel', { hash: verifySha })}>
+                SHA-256: {shortSha}
+              </span>
+            )}
+          </div>
+          <div className="mod-verify-hint tiny dim">{t('mods.verify.hint')}</div>
+        </div>
+      )}
 
       {tool.installed && (
         <div className="mod-state-row">
@@ -484,7 +531,7 @@ function GWToolboxCard() {
       setState(next);
       applyFormFromState(next);
     } catch (err) {
-      const msg = errorMessage(err);
+      const msg = localizeBackendError(err, t);
       setLoadError(msg);
       pushToast({ kind: 'error', title: t('mods.gwtoolbox.loadFailed'), message: msg });
     } finally {
@@ -511,7 +558,7 @@ function GWToolboxCard() {
         });
       }
     } catch (err) {
-      pushToast({ kind: 'error', title: t('mods.gwtoolbox.toggleFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('mods.gwtoolbox.toggleFailed'), message: localizeBackendError(err, t) });
     } finally {
       setBusyPlugin(null);
     }
@@ -540,7 +587,7 @@ function GWToolboxCard() {
         pushToast({ kind: 'error', title: t('mods.gwtoolbox.wcSaveFailed'), message: gwtoolboxErrorText(res.error, t) });
       }
     } catch (err) {
-      pushToast({ kind: 'error', title: t('mods.gwtoolbox.wcSaveFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('mods.gwtoolbox.wcSaveFailed'), message: localizeBackendError(err, t) });
     } finally {
       setSavingWc(false);
     }
@@ -785,7 +832,7 @@ export function ModsView() {
     try {
       await rpc('app:openExternal', { url });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -829,7 +876,7 @@ export function ModsView() {
         }
         await refreshState();
       } catch (err) {
-        pushToast({ kind: 'error', title: t('mods.toast.actionFailed'), message: errorMessage(err) });
+        pushToast({ kind: 'error', title: t('mods.toast.actionFailed'), message: localizeBackendError(err, t) });
       } finally {
         setModJob(tool.id, null);
       }
@@ -855,7 +902,7 @@ export function ModsView() {
         }
         await refreshState();
       } catch (err) {
-        pushToast({ kind: 'error', title: t('mods.toast.importFailed'), message: errorMessage(err) });
+        pushToast({ kind: 'error', title: t('mods.toast.importFailed'), message: localizeBackendError(err, t) });
       } finally {
         setModJob(tool.id, null);
       }
@@ -869,7 +916,7 @@ export function ModsView() {
       const state = await rpc('mods:refresh');
       setMods(state);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setRefreshing(false);
     }
@@ -891,7 +938,7 @@ export function ModsView() {
       }
       await refreshState();
     } catch (err) {
-      pushToast({ kind: 'error', title: t('mods.applyFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('mods.applyFailed'), message: localizeBackendError(err, t) });
     } finally {
       setApplying(false);
     }
@@ -910,7 +957,7 @@ export function ModsView() {
       }
       await refreshState();
     } catch (err) {
-      pushToast({ kind: 'error', title: t('mods.tpf.importFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('mods.tpf.importFailed'), message: localizeBackendError(err, t) });
     } finally {
       setImportingTpf(false);
     }
@@ -934,7 +981,7 @@ export function ModsView() {
         if (state && Array.isArray(state.tools)) setMods(state);
         else await refreshState();
       } catch (err) {
-        pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+        pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
       }
     });
   };
@@ -1290,3 +1337,5 @@ export function ModsView() {
     </div>
   );
 }
+
+export default ModsView;

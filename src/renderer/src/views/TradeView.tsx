@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BellRing,
   Check,
+  Download,
   Pencil,
   Play,
   Plus,
@@ -23,6 +24,7 @@ import type {
   TradeChannel,
   TradeDirection,
   TradeMessage,
+  TradePriceHistory,
   TradeQuoteAlert,
   TradeQuoteAlertDirection,
   TraderQuoteEntry,
@@ -30,7 +32,7 @@ import type {
 } from '@shared/contracts';
 import { useAppStore, MAX_FEED } from '@renderer/store';
 import { useT, useLocale, type TranslationKey } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import {
   formatDateTime,
   formatNumber,
@@ -39,17 +41,24 @@ import {
 } from '@renderer/lib/format';
 import { useClock } from '@renderer/lib/hooks';
 import { formatGold, safeMatchesAlertRule, safePriceHints, safeTradeIntent } from '@renderer/lib/domain';
-import { regexError } from '@renderer/lib/errors';
+import { localizeBackendError, regexError } from '@renderer/lib/errors';
 import {
+  MAX_TREND_KEYS,
+  PRICE_HISTORY_DAYS,
+  PRICE_HISTORY_REFRESH_MS,
   TRADE_FALLBACK_VIEWPORT,
   TRADE_ROW_HEIGHT,
   anchorScrollOnPrepend,
   buildQuoteAlert,
   firstMatchingMessage,
+  formatDeltaPct,
   hasDuplicateQuoteAlert,
   newQuoteAlarmDraft,
   parseQuoteAlertPrice,
   patternSuggestions,
+  priceSeriesStats,
+  sparklineGeometry,
+  trendHistoryKeys,
   virtualWindow,
   type QuoteAlarmDraft,
 } from '@renderer/lib/trade';
@@ -200,6 +209,7 @@ function FeedTab() {
   const [channel, setChannel] = useState<ChannelFilter>('all');
   const [extra, setExtra] = useState<TradeMessage[]>([]);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportH, setViewportH] = useState(TRADE_FALLBACK_VIEWPORT);
   const listRef = useRef<HTMLDivElement>(null);
@@ -294,11 +304,30 @@ function FeedTab() {
         return next;
       });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setLoadingOlder(false);
     }
   }, [loadingOlder, hasMoreHistory, channel, extra.length, pushToast, t]);
+
+  const exportCsv = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const res = await rpc('trade:exportCsv');
+      if (res.canceled) return;
+      const rows = typeof res.rows === 'number' && Number.isFinite(res.rows) ? res.rows : 0;
+      const skipped = typeof res.skipped === 'number' && Number.isFinite(res.skipped) ? res.skipped : 0;
+      const parts: string[] = [t('trade.csv.rows', { rows: formatNumber(rows, locale) })];
+      if (res.path) parts.push(res.path);
+      if (skipped > 0) parts.push(t('trade.csv.skipped', { count: formatNumber(skipped, locale) }));
+      pushToast({ kind: 'success', title: t('trade.csv.exported'), message: parts.join(' · ') });
+    } catch (err) {
+      pushToast({ kind: 'error', title: t('trade.csv.failed'), message: localizeBackendError(err, t) });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const onListScroll = () => {
     const el = listRef.current;
@@ -382,6 +411,16 @@ function FeedTab() {
           aria-pressed={paused}
         >
           {paused ? t('trade.feed.resume', { count: buffer.length }) : t('trade.feed.pause')}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<Download size={14} aria-hidden="true" />}
+          loading={exporting}
+          data-testid="trade-export-csv"
+          onClick={() => void exportCsv()}
+        >
+          {t('trade.feed.exportCsv')}
         </Button>
       </div>
 
@@ -649,7 +688,7 @@ function AlertsTab() {
       await persistAlerts(nextAlerts, exists ? t('trade.alerts.saved') : t('trade.alerts.created'));
       setDraft(null);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setSaving(false);
     }
@@ -663,7 +702,7 @@ function AlertsTab() {
       const cfg = await rpc('config:update', { trade: { alerts: nextAlerts } });
       setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -1049,6 +1088,8 @@ function QuotesTab() {
   const [alarmDraft, setAlarmDraft] = useState<QuoteAlarmDraft | null>(null);
   const [alarmError, setAlarmError] = useState<string | null>(null);
   const [savingAlarm, setSavingAlarm] = useState(false);
+  const [history, setHistory] = useState<TradePriceHistory | null>(null);
+  const historyReqRef = useRef(0);
 
   const watchlist = config?.trade.quoteWatchlist ?? [];
   const watchSet = useMemo(() => new Set(watchlist), [watchlist]);
@@ -1074,6 +1115,43 @@ function QuotesTab() {
   const pinned = filtered.filter((e) => watchSet.has(e.key));
   const rest = filtered.filter((e) => !watchSet.has(e.key));
 
+  /* ── 7-day price trend (trade:priceHistory) for watched / visible quote keys ── */
+  const historyKeys = useMemo(
+    () =>
+      trendHistoryKeys(
+        watchlist,
+        entries.map((e) => e.key),
+        filtered.map((e) => e.key),
+      ),
+    [watchlist, entries, filtered],
+  );
+  const historyKeysSig = historyKeys.join('\n');
+  const quotesUpdatedAt = quotes?.updatedAt ?? '';
+  const quotesSource = quotes?.source ?? 'none';
+  useEffect(() => {
+    const keys = historyKeysSig ? historyKeysSig.split('\n').slice(0, MAX_TREND_KEYS) : [];
+    const requestId = ++historyReqRef.current;
+    if (keys.length === 0) {
+      setHistory(null);
+      return;
+    }
+    let disposed = false;
+    const load = async () => {
+      try {
+        const res = await rpc('trade:priceHistory', { keys, days: PRICE_HISTORY_DAYS });
+        if (!disposed && requestId === historyReqRef.current) setHistory(res);
+      } catch {
+        /* Trend data is optional: tolerate errors/empty silently (no error toast). */
+      }
+    };
+    void load();
+    const timer = window.setInterval(() => void load(), PRICE_HISTORY_REFRESH_MS);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [historyKeysSig, quotesUpdatedAt, quotesSource]);
+
   const refresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
@@ -1081,7 +1159,7 @@ function QuotesTab() {
       const snap = await rpc('trade:refreshQuotes');
       setQuotes(snap);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('trade.quotes.refreshFailed'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('trade.quotes.refreshFailed'), message: localizeBackendError(err, t) });
     } finally {
       setRefreshing(false);
     }
@@ -1101,7 +1179,7 @@ function QuotesTab() {
       const cfg = await rpc('config:update', { trade: { quoteWatchlist: next } });
       setConfig(cfg);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -1158,7 +1236,7 @@ function QuotesTab() {
       setAlarmDraft(null);
       setAlarmError(null);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setSavingAlarm(false);
     }
@@ -1170,7 +1248,7 @@ function QuotesTab() {
       setConfig(cfg);
       if (okTitle) pushToast({ kind: 'success', title: okTitle });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -1206,6 +1284,19 @@ function QuotesTab() {
     const spreadTone = spread === null ? 'neutral' : spread > 0 ? 'positive' : spread < 0 ? 'negative' : 'zero';
     const hasAlarm = quoteAlerts.some((a) => a.key === e.key);
     const editing = alarmDraft?.key === e.key;
+    const trendPoints = history?.series?.[e.key] ?? [];
+    const trendStats = priceSeriesStats(trendPoints);
+    const trendGeo = trendStats ? sparklineGeometry(trendPoints) : null;
+    const trendDeltaTone =
+      trendStats?.deltaPct === null || trendStats?.deltaPct === undefined
+        ? 'neutral'
+        : trendStats.deltaPct > 0
+          ? 'positive'
+          : trendStats.deltaPct < 0
+            ? 'negative'
+            : 'zero';
+    // Watched rows always show the trend line; without a watchlist, visible rows with history do.
+    const showTrend = isPinned || (watchlist.length === 0 && trendStats !== null);
     return (
       <Fragment key={e.key}>
         <div className={cx('quote-row', isPinned && 'is-pinned', editing && 'is-editing-alarm')} role="row">
@@ -1252,6 +1343,61 @@ function QuotesTab() {
             </button>
           </span>
         </div>
+        {showTrend && (
+          <div className={cx('quote-trend-row', isPinned && 'is-pinned')} data-key={e.key} data-testid="quote-trend">
+            {trendStats && trendGeo ? (
+              <>
+                <div
+                  className="quote-sparkline"
+                  data-testid="quote-sparkline"
+                  data-key={e.key}
+                  role="img"
+                  aria-label={t('trade.trend.sparklineLabel', { name: e.name })}
+                  title={t('trade.trend.tooltip', {
+                    count: trendStats.count,
+                    min: formatGold(trendStats.min),
+                    max: formatGold(trendStats.max),
+                  })}
+                >
+                  <svg viewBox={`0 0 ${trendGeo.width} ${trendGeo.height}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path className="quote-sparkline-area" d={trendGeo.area} />
+                    <path className="quote-sparkline-line" d={trendGeo.line} />
+                  </svg>
+                </div>
+                <div className="quote-trend-stats">
+                  <span className="quote-trend-stat">
+                    <span className="quote-trend-label">{t('trade.trend.min')}</span>
+                    <span className="mono">{formatGold(trendStats.min)}</span>
+                  </span>
+                  <span className="quote-trend-stat">
+                    <span className="quote-trend-label">{t('trade.trend.max')}</span>
+                    <span className="mono">{formatGold(trendStats.max)}</span>
+                  </span>
+                  <span className="quote-trend-stat">
+                    <span className="quote-trend-label">{t('trade.trend.median')}</span>
+                    <span className="mono">{formatGold(trendStats.median)}</span>
+                  </span>
+                  <span className="quote-trend-stat">
+                    <span className="quote-trend-label">{t('trade.trend.delta')}</span>
+                    <span className={cx('mono', 'quote-trend-delta', `is-${trendDeltaTone}`)}>
+                      {formatDeltaPct(trendStats.deltaPct, locale)}
+                    </span>
+                  </span>
+                  {spread !== null && (
+                    <span className="quote-trend-stat">
+                      <span className="quote-trend-label">{t('trade.trend.spread')}</span>
+                      <span className={cx('mono', `is-${spreadTone}`)}>
+                        {spread > 0 ? `+${formatGold(spread)}` : formatGold(spread)}
+                      </span>
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <span className="quote-trend-empty">{t('trade.trend.noHistory')}</span>
+            )}
+          </div>
+        )}
         {editing && alarmDraft && (
           <div className="quote-alarm-form" role="group" aria-label={t('trade.quoteAlerts.formTitle', { name: e.name })}>
             <div className="quote-alarm-form-head">
@@ -1594,3 +1740,4 @@ export function TradeView() {
   );
 }
 
+export default TradeView;

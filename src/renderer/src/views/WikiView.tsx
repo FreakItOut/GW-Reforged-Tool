@@ -16,8 +16,9 @@ import {
 import type { WikiResult } from '@shared/contracts';
 import { useAppStore } from '@renderer/store';
 import { useT } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import { Button, Card, EmptyState, SectionHeader, cx } from '@renderer/components/ui';
+import { localizeBackendError } from '@renderer/lib/errors';
 
 interface QuickLink {
   id: string;
@@ -56,7 +57,7 @@ export function WikiView() {
     try {
       await rpc('app:openExternal', { url });
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     }
   };
 
@@ -75,7 +76,7 @@ export function WikiView() {
         setResults(res.results ?? []);
       }
     } catch (err) {
-      setError(errorMessage(err));
+      setError(localizeBackendError(err, t));
       setResults([]);
     } finally {
       setLoading(false);
@@ -278,3 +279,5 @@ export function WikiView() {
     </div>
   );
 }
+
+export default WikiView;

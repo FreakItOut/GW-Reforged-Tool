@@ -62,9 +62,13 @@ function status(overrides: Partial<UpdateStatus> = {}): UpdateStatus {
 
 describe('update config defaults and validation', () => {
   it('merges defaults into missing / partial update configs', () => {
-    expect(normalizeUpdateConfig(undefined)).toEqual({ autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' });
+    expect(normalizeUpdateConfig(undefined)).toEqual({ autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false });
     expect(normalizeUpdateConfig({})).toEqual(DEFAULT_UPDATE_CONFIG);
     expect(normalizeUpdateConfig({ autoCheck: false })).toEqual({ ...DEFAULT_UPDATE_CONFIG, autoCheck: false });
+    expect(normalizeUpdateConfig({ installOnQuit: true })).toEqual({ ...DEFAULT_UPDATE_CONFIG, installOnQuit: true });
+    // non-boolean installOnQuit falls back to false
+    expect(normalizeUpdateConfig({ installOnQuit: 'yes' as unknown as boolean })).toEqual(DEFAULT_UPDATE_CONFIG);
+    expect(DEFAULT_UPDATE_CONFIG.installOnQuit).toBe(false);
     expect(normalizeUpdateConfig({ feedUrl: 'https://example.com/latest.json' }).feedUrl).toBe('https://example.com/latest.json');
     // invalid values fall back to defaults
     expect(normalizeUpdateConfig({ autoCheck: 'yes' as unknown as boolean, repo: '   ' })).toEqual(DEFAULT_UPDATE_CONFIG);
@@ -622,7 +626,7 @@ describe('store v1.1 hydration', () => {
     expect(st.updateStatus.state).toBe('idle');
     expect(st.updateStatus.currentVersion).toBe('1.1.0');
     expect(st.updateStatus.canInstall).toBe(false);
-    expect(st.config?.update).toEqual({ autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' });
+    expect(st.config?.update).toEqual({ autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false });
     // existing slices are still hydrated
     expect(st.activeView).toBe('live');
     expect(st.config?.api.mode).toBe('bridge');
@@ -635,9 +639,9 @@ describe('store v1.1 hydration', () => {
     const { update: _drop, ...withoutUpdate } = cfg;
     void _drop;
     useAppStore.getState().setConfig(withoutUpdate as never);
-    expect(useAppStore.getState().config?.update).toEqual({ autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' });
+    expect(useAppStore.getState().config?.update).toEqual({ autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false });
     // config:changed with a real update subtree keeps it
-    const next: UpdateConfig = { autoCheck: false, feedUrl: 'https://example.com/latest.json', repo: 'some/repo' };
+    const next: UpdateConfig = { autoCheck: false, feedUrl: 'https://example.com/latest.json', repo: 'some/repo', installOnQuit: true };
     useAppStore.getState().setConfig({ ...cfg, update: next });
     expect(useAppStore.getState().config?.update).toEqual(next);
   });

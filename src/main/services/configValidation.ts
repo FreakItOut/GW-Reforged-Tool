@@ -4,6 +4,7 @@ import type {
   AppConfig,
   ArgsPreset,
   Density,
+  HudBounds,
   Locale,
   ThemeMode,
   TradeAlert,
@@ -13,7 +14,11 @@ import type {
   TradeQuoteAlertDirection,
   ViewId,
 } from '@shared/contracts';
+import { clampHudOpacity, isHudBoundsLike, normalizeHudBounds } from '@shared/domain/hudGeometry';
+import { clampFontScale, FONT_SCALE_DEFAULT, FONT_SCALE_MAX, FONT_SCALE_MIN } from '@shared/domain/theme';
 import { isPlainObject } from '@shared/domain/util';
+
+export { clampFontScale, FONT_SCALE_DEFAULT, FONT_SCALE_MAX, FONT_SCALE_MIN };
 
 export const CONFIG_VERSION = 1;
 
@@ -90,7 +95,7 @@ export function createDefaultConfig(): AppConfig {
   return {
     version: CONFIG_VERSION,
     locale: 'de',
-    theme: { mode: 'dark', accent: 'gold', density: 'comfortable' },
+    theme: { mode: 'dark', accent: 'gold', density: 'comfortable', fontScale: FONT_SCALE_DEFAULT },
     notifications: {
       desktop: true,
       sound: true,
@@ -134,13 +139,16 @@ export function createDefaultConfig(): AppConfig {
         maxEntities: 200,
       },
     },
-    update: { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool' },
+    update: { autoCheck: true, feedUrl: '', repo: 'FreakItOut/GW-Reforged-Tool', installOnQuit: false },
     window: {
       sidebarCollapsed: false,
       onboardingDone: false,
       lastView: 'dashboard',
       hudOpen: false,
       autoMinimizeOnGameStart: false,
+      hudOpacity: 1,
+      hudClickThrough: false,
+      hudBounds: null,
     },
   };
 }
@@ -455,10 +463,20 @@ export function sanitizeConfig(
 
   const theme = asRecord(raw.theme);
   const themeBase = fallback.theme;
+  const baseFontScale = typeof themeBase.fontScale === 'number' ? themeBase.fontScale : FONT_SCALE_DEFAULT;
+  let fontScale = baseFontScale;
+  if (theme.fontScale !== undefined) {
+    if (typeof theme.fontScale === 'number' && Number.isFinite(theme.fontScale)) {
+      fontScale = clampFontScale(theme.fontScale, baseFontScale);
+    } else {
+      warnings.push('theme.fontScale: expected number');
+    }
+  }
   const nextTheme = {
     mode: enumVal(theme.mode, THEME_MODE_VALUES, themeBase.mode, 'theme.mode'),
     accent: enumVal(theme.accent, ACCENT_VALUES, themeBase.accent, 'theme.accent'),
     density: enumVal(theme.density, DENSITY_VALUES, themeBase.density, 'theme.density'),
+    fontScale,
   };
 
   const notifications = asRecord(raw.notifications);
@@ -722,6 +740,11 @@ export function sanitizeConfig(
     autoCheck: bool(updateRec.autoCheck, uBase.autoCheck, 'update.autoCheck'),
     feedUrl: updateFeedUrl,
     repo: updateRepo,
+    installOnQuit: bool(
+      updateRec.installOnQuit,
+      uBase.installOnQuit === true,
+      'update.installOnQuit',
+    ),
   };
 
   // Window. HUD visibility lives in `window.hudOpen`; configs written before the move keep
@@ -738,6 +761,26 @@ export function sanitizeConfig(
   } else {
     hudOpen = wBase.hudOpen;
   }
+  const baseHudOpacity = typeof wBase.hudOpacity === 'number' ? wBase.hudOpacity : 1;
+  let hudOpacity = baseHudOpacity;
+  if (windowRec.hudOpacity !== undefined) {
+    if (typeof windowRec.hudOpacity === 'number' && Number.isFinite(windowRec.hudOpacity)) {
+      hudOpacity = clampHudOpacity(windowRec.hudOpacity, baseHudOpacity);
+    } else {
+      warnings.push('window.hudOpacity: expected number');
+    }
+  }
+  const baseHudBounds: HudBounds | null = wBase.hudBounds ?? null;
+  let hudBounds: HudBounds | null = baseHudBounds;
+  if (windowRec.hudBounds !== undefined) {
+    if (windowRec.hudBounds === null) {
+      hudBounds = null;
+    } else if (isHudBoundsLike(windowRec.hudBounds)) {
+      hudBounds = normalizeHudBounds(windowRec.hudBounds);
+    } else {
+      warnings.push('window.hudBounds: expected { x, y, width, height } or null');
+    }
+  }
   const nextWindow = {
     sidebarCollapsed: bool(windowRec.sidebarCollapsed, wBase.sidebarCollapsed, 'window.sidebarCollapsed'),
     onboardingDone: bool(windowRec.onboardingDone, wBase.onboardingDone, 'window.onboardingDone'),
@@ -748,6 +791,9 @@ export function sanitizeConfig(
       wBase.autoMinimizeOnGameStart,
       'window.autoMinimizeOnGameStart',
     ),
+    hudOpacity,
+    hudClickThrough: bool(windowRec.hudClickThrough, wBase.hudClickThrough === true, 'window.hudClickThrough'),
+    hudBounds,
   };
 
   const config: AppConfig = {
@@ -837,6 +883,9 @@ export function applyConfigPatch(current: AppConfig, patch: unknown, options: { 
     if (theme.mode !== undefined) next.theme.mode = strictEnum(theme.mode, THEME_MODE_VALUES, 'theme.mode');
     if (theme.accent !== undefined) next.theme.accent = strictEnum(theme.accent, ACCENT_VALUES, 'theme.accent');
     if (theme.density !== undefined) next.theme.density = strictEnum(theme.density, DENSITY_VALUES, 'theme.density');
+    if (theme.fontScale !== undefined) {
+      next.theme.fontScale = clampFontScale(strictNumber(theme.fontScale, 'theme.fontScale'));
+    }
   }
 
   // notifications
@@ -1074,6 +1123,9 @@ export function applyConfigPatch(current: AppConfig, patch: unknown, options: { 
       }
       next.update.repo = repo;
     }
+    if (u.installOnQuit !== undefined) {
+      next.update.installOnQuit = strictBool(u.installOnQuit, 'update.installOnQuit');
+    }
     if (next.update.repo.length === 0 && next.update.feedUrl.length === 0) {
       invalid('update.repo must be set when update.feedUrl is empty');
     }
@@ -1088,6 +1140,26 @@ export function applyConfigPatch(current: AppConfig, patch: unknown, options: { 
     if (w.hudOpen !== undefined) next.window.hudOpen = strictBool(w.hudOpen, 'window.hudOpen');
     if (w.autoMinimizeOnGameStart !== undefined) {
       next.window.autoMinimizeOnGameStart = strictBool(w.autoMinimizeOnGameStart, 'window.autoMinimizeOnGameStart');
+    }
+    if (w.hudOpacity !== undefined) {
+      next.window.hudOpacity = clampHudOpacity(strictNumber(w.hudOpacity, 'window.hudOpacity'));
+    }
+    if (w.hudClickThrough !== undefined) {
+      next.window.hudClickThrough = strictBool(w.hudClickThrough, 'window.hudClickThrough');
+    }
+    if (w.hudBounds !== undefined) {
+      if (w.hudBounds === null) {
+        next.window.hudBounds = null;
+      } else {
+        const b = strictObject(w.hudBounds, 'window.hudBounds');
+        const rawBounds = {
+          x: strictNumber(b.x, 'window.hudBounds.x'),
+          y: strictNumber(b.y, 'window.hudBounds.y'),
+          width: strictNumber(b.width, 'window.hudBounds.width'),
+          height: strictNumber(b.height, 'window.hudBounds.height'),
+        };
+        next.window.hudBounds = normalizeHudBounds(rawBounds);
+      }
     }
   }
 

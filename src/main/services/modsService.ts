@@ -37,6 +37,7 @@ import type { EmitFn, LoggerLike } from './common';
 import { noopEmit, SerialQueue, shortError } from './common';
 import type { StateStore } from './stateStore';
 import { ensureDir, readJsonFile, safeUnlink, writeFileSyncAtomic, writeJsonAtomic } from './fsUtil';
+import { createGWToolboxVerifier, type GWToolboxBinaryVerification } from './gwtoolboxSignature';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants & tool registry
@@ -517,6 +518,8 @@ export interface ModsServiceOptions {
    * archive (may throw to simulate a copy failure; live originals must then stay untouched).
    */
   beforeArchiveCopy?: (target: ManagedTarget, archiveDir: string) => void;
+  /** Test seam: overrides the cached GWToolbox.exe verifier (PE + SHA-256 + Authenticode). */
+  verifyGWToolbox?: (filePath: string) => GWToolboxBinaryVerification;
 }
 
 /** Error returned when a backup/originals set belongs to a different game folder. */
@@ -547,6 +550,7 @@ export class ModsService {
   private readonly latestCache = new Map<ModId, { value: LatestRelease | null; fetchedAt: number }>();
   private readonly actionErrors = new Map<ModId, string>();
   private readonly hashCache = new Map<string, { size: number; mtimeMs: number; hash: string }>();
+  private readonly gwtoolboxVerifier: (filePath: string) => GWToolboxBinaryVerification;
   private initialized = false;
 
   constructor(options: ModsServiceOptions) {
@@ -561,6 +565,7 @@ export class ModsService {
     this.tpfDir = join(this.modsDir, 'tpf');
     this.originalsDir = join(this.modsDir, 'originals');
     this.backupsDir = join(options.userDataPath, 'backups', 'mods');
+    this.gwtoolboxVerifier = options.verifyGWToolbox ?? createGWToolboxVerifier();
   }
 
   init(): void {
@@ -596,6 +601,27 @@ export class ModsService {
         latest !== null &&
         (version === null || normalizeVersion(latest) !== normalizeVersion(version));
       const enabled = persisted.enabled[id] === true;
+      // GWToolbox++ binary verification (cached per path+mtime+size): SHA-256, PE32/x86 header and
+      // Authenticode status. Unsigned/unknown never blocks start (reported only); an invalid PE
+      // is surfaced through the existing `error` field unless an action error already exists.
+      let verification: GWToolboxBinaryVerification | null = null;
+      if (id === 'gwtoolbox' && installed) {
+        try {
+          verification = this.gwtoolboxVerifier(this.payloadPath(id));
+        } catch (err) {
+          verification = {
+            sha256: null,
+            peValid: false,
+            peError: `Unable to verify GWToolbox.exe: ${errorMessage(err)}`,
+            signatureStatus: 'unknown',
+            signerSubject: null,
+          };
+        }
+      }
+      const verificationError =
+        verification && !verification.peValid
+          ? `GWToolbox.exe verification failed: ${verification.peError ?? 'not a valid 32-bit (x86) PE file'}`
+          : null;
       return {
         id,
         name: def.name,
@@ -612,8 +638,16 @@ export class ModsService {
         sourceUrl: def.sourceUrl,
         enabled,
         applied: this.isApplied(id, def, persisted, gameDir, enabled),
-        error: this.actionErrors.get(id) ?? null,
+        error: this.actionErrors.get(id) ?? verificationError,
         notes: [...def.notes],
+        ...(verification
+          ? {
+              signatureStatus: verification.signatureStatus,
+              signerSubject: verification.signerSubject,
+              sha256: verification.sha256,
+              peValid: verification.peValid,
+            }
+          : {}),
       };
     });
 

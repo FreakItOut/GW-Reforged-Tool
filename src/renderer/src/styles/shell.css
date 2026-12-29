@@ -394,12 +394,118 @@
   height: 14px;
   flex: none;
 }
+/* Status dots: colour + distinct shape per state (never colour alone).
+   data-shape is set by StatusFooter/status helpers; tone-class rules keep other status dots consistent:
+   online = filled circle + check · warning = triangle + ! · error = octagon + × · idle = hollow ring · activity = ring. */
 .status-dot {
-  width: 7px;
-  height: 7px;
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--tone, var(--text-3));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, var(--text-3)) 16%, transparent);
+  transition:
+    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+.tone-success .status-dot,
+.status-dot[data-shape='online'] {
+  width: 13px;
+  height: 13px;
+  background: var(--tone, var(--success));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone, var(--success)) 24%, transparent);
+}
+.tone-success .status-dot::before,
+.status-dot[data-shape='online']::before {
+  content: '';
+  width: 6px;
+  height: 3px;
+  border-left: 1.6px solid var(--status-glyph, var(--bg-base));
+  border-bottom: 1.6px solid var(--status-glyph, var(--bg-base));
+  transform: translateY(-0.5px) rotate(-45deg);
+}
+.tone-warning .status-dot,
+.status-dot[data-shape='warning'] {
+  width: 14px;
+  height: 13px;
+  border-radius: 0;
+  background: var(--tone, var(--warning));
+  box-shadow: none;
+  clip-path: polygon(50% 5%, 97% 95%, 3% 95%);
+}
+.tone-warning .status-dot::before,
+.status-dot[data-shape='warning']::before {
+  content: '';
+  width: 1.7px;
+  height: 4.2px;
+  border-radius: 1px;
+  margin-top: 1px;
+  background: var(--status-glyph, var(--bg-base));
+}
+.tone-warning .status-dot::after,
+.status-dot[data-shape='warning']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2.1px;
+  width: 1.7px;
+  height: 1.7px;
+  margin-left: -0.85px;
+  border-radius: 50%;
+  background: var(--status-glyph, var(--bg-base));
+}
+.tone-danger .status-dot,
+.status-dot[data-shape='error'] {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--tone, var(--danger));
+  box-shadow: none;
+  clip-path: polygon(30% 2%, 70% 2%, 98% 30%, 98% 70%, 70% 98%, 30% 98%, 2% 70%, 2% 30%);
+}
+.tone-danger .status-dot::before,
+.tone-danger .status-dot::after,
+.status-dot[data-shape='error']::before,
+.status-dot[data-shape='error']::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 1.6px;
+  border-radius: 1px;
+  background: var(--status-glyph, var(--bg-base));
+}
+.tone-danger .status-dot::before,
+.status-dot[data-shape='error']::before {
+  transform: rotate(45deg);
+}
+.tone-danger .status-dot::after,
+.status-dot[data-shape='error']::after {
+  transform: rotate(-45deg);
+}
+.tone-neutral .status-dot,
+.tone-default .status-dot,
+.status-dot[data-shape='idle'] {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+  border: 1.8px solid var(--tone, var(--text-3));
+  box-shadow: none;
+}
+.status-dot[data-shape='activity'] {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1.8px solid var(--tone, var(--accent));
+  box-shadow: none;
+  clip-path: none;
+}
+.status-dot[data-shape='activity']::before,
+.status-dot[data-shape='activity']::after {
+  content: none;
 }
 .status-dot-wrap.is-pulsing .status-dot {
   --pulse-color: var(--tone, var(--success));
@@ -618,6 +724,31 @@
   flex-direction: column;
   gap: var(--gap);
   min-width: 0;
+}
+
+/* Lazy-loaded view fallback (Suspense): subtle placeholder filling the content area, dark/light tokens only. */
+.view-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 1640px;
+  margin: 0 auto;
+  min-height: calc(100vh - var(--topbar-h) - var(--content-pad-top) - var(--content-pad-bottom));
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.view-loading-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-faint);
+  background: color-mix(in srgb, var(--bg-surface) 62%, transparent);
+}
+.view-loading-text {
+  white-space: nowrap;
 }
 
 /* ---------- Notification popover ---------- */

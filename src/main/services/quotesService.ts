@@ -7,6 +7,7 @@ import type {
   TraderQuoteEntry,
   TraderQuoteGroup,
   TraderQuotesSnapshot,
+  TradePriceHistory,
 } from '@shared/contracts';
 import { isPlainObject, errorMessage } from '@shared/domain/util';
 import type { EmitFn, LoggerLike } from './common';
@@ -14,6 +15,7 @@ import { noopEmit, shortError } from './common';
 import type { NotifyInput } from './notificationService';
 import { DiscordWebhookQueue } from './discordWebhook';
 import { readJsonFile, writeJsonAtomic } from './fsUtil';
+import { PriceHistory } from './priceHistory';
 
 const TRADER_ITEMS = traderItemsJson as unknown as Record<string, string>;
 
@@ -126,6 +128,8 @@ export function quoteAlertCondition(alert: Pick<TradeQuoteAlert, 'direction' | '
  */
 export class QuotesService {
   readonly cachePath: string;
+  /** Persistent 7–14 day price history (`price-history.jsonl` next to the quote cache). */
+  readonly priceHistory: PriceHistory;
   private readonly options: QuotesServiceOptions;
   private readonly emit: EmitFn;
   private readonly logger?: LoggerLike;
@@ -159,6 +163,11 @@ export class QuotesService {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.backoffSeconds = options.backoffSeconds ?? FAILURE_BACKOFF_SECONDS;
     this.cachePath = join(options.userDataPath, 'trader-quotes-cache.json');
+    this.priceHistory = new PriceHistory({
+      filePath: join(options.userDataPath, 'price-history.jsonl'),
+      logger: this.logger,
+      now: this.now,
+    });
     this.snapshot = { updatedAt: this.now().toISOString(), entries: [], source: 'none', error: null };
     this.webhookQueue = new DiscordWebhookQueue({
       getConfig: options.getConfig,
@@ -178,8 +187,9 @@ export class QuotesService {
     return this.webhookQueue.whenIdle();
   }
 
-  /** Load the cached snapshot from disk (bootstrap-safe, no network). */
+  /** Load the cached snapshot and price history from disk (bootstrap-safe, no network). */
   init(): void {
+    this.priceHistory.init();
     const parsed = readJsonFile<unknown>(this.cachePath);
     if (!parsed.ok) {
       if (parsed.reason === 'corrupt') this.logger?.warn('trader-quotes-cache.json is corrupt and was ignored');
@@ -210,6 +220,11 @@ export class QuotesService {
 
   getSnapshot(): TraderQuotesSnapshot {
     return { ...this.snapshot, entries: this.snapshot.entries.map((e) => ({ ...e })) };
+  }
+
+  /** Price history series (`trade:priceHistory`): clamped days 1–14 (default 7), optional keys. */
+  getPriceHistory(payload: unknown): TradePriceHistory {
+    return this.priceHistory.getSeries(payload, this.now().getTime());
   }
 
   /** Start the periodic refresh (immediate refresh is kicked off non-blocking). */
@@ -352,6 +367,13 @@ export class QuotesService {
       this.snapshot = next;
       this.consecutiveFailures = 0;
       this.writeCacheIfChanged(next);
+      // Price history: fresh live fetches only (never cache loads/errors), throttled to one
+      // sample per item every 15 minutes (primary price = sell ?? buy).
+      try {
+        this.priceHistory.record(parsed.entries, this.now().getTime());
+      } catch (err) {
+        this.logger?.warn(`Failed to record price history: ${shortError(err)}`);
+      }
       // Emit only when the snapshot actually changed (P2-5).
       if (changed) this.emit('trade:quotes', this.getSnapshot());
       // Price alerts are edge-triggered on fresh live snapshots only (never on cache/none loads).

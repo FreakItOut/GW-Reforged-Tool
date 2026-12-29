@@ -54,22 +54,30 @@ describe('IPC contract consistency', () => {
 
   it('wave-2 channels call the real service ports directly (no placeholder handlers left)', () => {
     const handlers = block(ipcSrc, 'const handlers: HandlerTable = {', 'const rawHandlers');
-    for (const channel of contractRpcChannels.filter((c) => /^(mods|trade):/.test(c))) {
+    for (const channel of contractRpcChannels.filter((c) => /^(mods|trade):/.test(c) && c !== 'trade:exportCsv')) {
       expect(handlers).toContain(`'${channel}':`);
       expect(handlers).toMatch(new RegExp(`'${channel}':[^\\n]*ctx\\.(mods|trade)\\.`));
     }
+    // CSV export is a main-process helper (dialog + file conversion), not a service-port call.
+    expect(handlers).toMatch(/'trade:exportCsv':[\s\S]{0,160}exportTradeHistoryCsv\(/);
     expect(ipcSrc).not.toMatch(/requireService/);
     expect(ipcSrc.toLowerCase()).not.toContain('unavailable');
     expect(ipcSrc).not.toContain('emptyModsState');
     expect(ipcSrc).not.toContain('emptyTradeState');
   });
 
-  it('hud:setOpen is the only HUD RPC and is wired through contracts, preload and ipc', () => {
+  it('HUD RPCs (setOpen, getOptions, setOptions, resetPosition) are wired through contracts, preload and ipc', () => {
     const handlers = block(ipcSrc, 'const handlers: HandlerTable = {', 'const rawHandlers');
     const hudChannels = contractRpcChannels.filter((c) => /^hud:/.test(c));
-    expect(hudChannels).toEqual(['hud:setOpen']);
-    expect(preloadRpcChannels).toContain('hud:setOpen');
+    expect(hudChannels).toEqual(['hud:setOpen', 'hud:getOptions', 'hud:setOptions', 'hud:resetPosition']);
+    for (const channel of hudChannels) {
+      expect(preloadRpcChannels).toContain(channel);
+      expect(handlers).toContain(`'${channel}':`);
+    }
     expect(handlers).toMatch(/'hud:setOpen':\s*\(payload\)\s*=>\s*\{[\s\S]{0,400}ctx\.hud\.setOpen/);
+    expect(handlers).toMatch(/'hud:getOptions':[^\n]*ctx\.hud\.getOptions/);
+    expect(handlers).toMatch(/'hud:setOptions':[^\n]*ctx\.hud\.setOptions/);
+    expect(handlers).toMatch(/'hud:resetPosition':[^\n]*ctx\.hud\.resetPosition/);
     expect(contractEvents.filter((e) => /^hud:/.test(e))).toEqual([]);
   });
 

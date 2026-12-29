@@ -776,3 +776,161 @@ Normative additions to the RPC map (`src/shared/contracts.ts` is the source of t
   „(Name nicht lesbar)“ placeholder plus the id.
 - **Metrics:** `pingMs` and `gameThreadHz` are always `null` (no safe read); UI shows `n/v` /
   „Nicht verfügbar“.
+
+---
+
+# Addendum E — v1.1 improvement package, Batch 1 (first-run locale, updater comfort, HUD controls)
+
+Normative additions to `src/shared/contracts.ts` (source of truth). `AppConfig.version` stays 1
+(additive schema). New config fields are optional in the TypeScript interfaces only so existing
+renderer/demo literals keep compiling; the backend always writes concrete values and merges the
+defaults into older config files without warnings.
+
+## E.1 First-run language auto-detection
+
+- Pure helper `src/shared/domain/firstRunLocale.ts`:
+  `resolveFirstRunLocale(systemLocale: string | undefined | null, env?: Record<string, string | undefined>): 'de' | 'en'`.
+- Fresh profile only (no `config.json` yet): `config.locale = 'de'` when the OS display language
+  (`app.getLocale()`) starts with `de` (case-insensitive), otherwise `'en'`; `'de'` when detection
+  is empty/undefined/throws. Existing configs keep their stored `locale` unchanged (detection is
+  not consulted).
+- Env override `GW_REFORGED_UI_LOCALE` (`de`/`en`, case-insensitive, trimmed; invalid ignored)
+  wins for the fresh-profile detection (tests/E2E).
+- Sidebar/Settings changes keep using `config:update { locale }` as before.
+
+## E.2 Auto-updater comfort
+
+- **Periodic background check:** in addition to the existing check ~5 s after startup,
+  `UpdateService` re-runs the check every 24 h (`AUTO_CHECK_INTERVAL_MS = 86_400_000`) while the
+  app is running. Same gating as auto-check (`config.update.autoCheck === true` AND packaged or
+  non-empty `feedUrl`). The next run is scheduled only after the previous check settled (no
+  overlap); disabling `autoCheck` cancels it; `dispose()`/quit clears the unref'd timer; network
+  errors keep the normal `error` status and retry on the next interval.
+- **Tray hint:** pure helper `resolveTrayUpdateHint(locale, status)` in
+  `src/shared/domain/updateHint.ts`. While `updateStatus.state` is `available` or `downloaded`
+  and `latestVersion` is non-empty, the tray menu shows a first item
+  „Update verfügbar: vX.Y.Z“ (EN: „Update available: vX.Y.Z“) and the tray tooltip appends the
+  same hint. The item disappears/restores for `idle`, `checking`, `up_to_date`, `downloading`,
+  `installing`, `error`, `unsupported`. Clicking it focuses/shows the main window and broadcasts
+  the existing event `navigate` with payload `'settings'` (frontend routes to Settings → Updates).
+- **`update.installOnQuit`:** `boolean`, default `false` (in `UpdateConfig`; optional in the TS
+  type for compatibility, always written by backend; merged/sanitized like `autoCheck`; strict
+  `config:update { update: { installOnQuit: boolean } }` throws on non-boolean). `UpdateStatus`
+  gains `installOnQuit: boolean` (mirror of the config; emitted via `update:status` when toggled).
+  When quitting (tray Quit, `app:quit`, window close, menu/OS quit), if `installOnQuit === true`
+  AND state is `downloaded` AND `canInstall === true` for this runtime kind AND a downloaded path
+  and 64-hex SHA-256 asset are present, the quit is captured and the existing `install()` flow is
+  launched (it re-hashes the file; mismatches abort with `checksum_mismatch` and fall through to
+  a normal quit). Otherwise the app quits normally. Portable-shortcut cleanup and `will-quit`
+  still run on the real exit.
+
+## E.3 Focus-HUD controls
+
+- Config additions under `AppConfig.window` (defaults written by backend):
+  - `window.hudOpacity: number` — 0.3–1.0, default `1.0` (rounded to 2 decimals; out-of-range
+    numeric values are clamped in sanitize and `config:update`, wrong types throw/warn).
+  - `window.hudClickThrough: boolean` — default `false`.
+  - `window.hudBounds: HudBounds | null` — default `null`; `HudBounds = { x, y, width, height }`
+    in DIP/virtual-screen coordinates (may be negative on multi-monitor setups). Coordinates are
+    rounded; width/height are clamped to 240–1600 × 120–1200 on persist. Persisted (debounced
+    300 ms) on user move/resize; `null` means “center on primary display on open”.
+- RPCs (callable from the main window; the HUD stays controllable from the main window because
+  click-through disables HUD mouse input):
+  - `hud:getOptions` `void → HudOptionsState`.
+  - `hud:setOptions` `{ opacity?: number; clickThrough?: boolean } → HudOptionsState`.
+    Non-number/non-finite opacity or non-boolean clickThrough (or non-object payload) rejects with
+    `Invalid HUD options…`; numeric opacity is clamped to 0.3–1.0. Persists via
+    `window.hudOpacity` / `window.hudClickThrough` (emits `config:changed`) and applies live
+    (`setOpacity`, `setIgnoreMouseEvents(clickThrough, { forward: true })`). `{}` returns current
+    state without writing config.
+  - `hud:resetPosition` `void → HudOptionsState`. Clears `window.hudBounds` and re-centers the
+    open HUD on the primary display.
+  - `hud:setOpen { open } → { open }` unchanged (`window.hudOpen`, `GW_REFORGED_NO_HUD=1` honoured).
+  - `HudOptionsState = { open: boolean; opacity: number; clickThrough: boolean; bounds: HudBounds | null }`.
+  - Optional extra `config:update { window: { hudOpacity, hudClickThrough, hudBounds } }` also
+    applies live via `syncFromConfig`.
+- Geometry (`src/shared/domain/hudGeometry.ts`): on open the saved rectangle is restored only if
+  at least 48×32 DIP overlaps a connected display work area; it is clamped fully into that
+  display. If no longer visible (monitor unplugged/layout changed) it is moved to the nearest
+  connected display and clamped inside its work area (never off-screen; null → centered on
+  primary). Display add/remove/metrics changes re-clamp an open HUD and persist the clamped
+  bounds. Windows HUD BrowserWindow remains `resizable: false`; size changes only come from
+  clamping.
+
+---
+
+# Addendum F — Batch 2 (trade price history + CSV export, GWToolbox binary verification, font scaling)
+
+## F.1 Trade price history (7-day trend)
+
+- Store: `<userData>/price-history.jsonl` (next to `trade-history.jsonl`), one compact JSON line
+  per sample: `{"t": <epochMs>, "prices": { "<traderKey>": <gold> }}`. Only numeric, finite,
+  strictly positive prices are stored. **Primary price = `sell ?? buy`** (same as quote alerts /
+  `quoteAlertPrice`; the sell side the UI shows when present, otherwise buy).
+- Recording: on every successful **fresh live** trader-quotes fetch (same gating as quote alerts;
+  never on cache loads or fetch errors). Sampling is throttled to **at most one snapshot per
+  15 minutes** (`PRICE_HISTORY_MIN_INTERVAL_MS`); a sample is skipped when the previous sample is
+  younger. Empty/zero/NaN prices are dropped; a snapshot with no valid price is not written.
+- Retention/safety: samples older than **14 days** are pruned on load and on append; max 2000
+  snapshots. Writes are serialized (sync append / atomic rewrite on prune). Corrupt or partial
+  trailing lines are skipped, logged and compacted. `trade:clearHistory` does **not** clear price
+  history. Like `trade-history.jsonl`, it is not included in diagnostics packages or backups
+  (prices only, no secrets).
+- RPC: `trade:priceHistory` request `TradePriceHistoryRequest | void`:
+  `{ keys?: string[]; days?: number }` — `days` clamped to 1–14 (default 7); `keys` omitted or
+  empty = all keys with data, otherwise only the requested keys (trimmed, unique, max 500).
+  Response `TradePriceHistory`:
+  ```ts
+  interface TradePricePoint { t: number; price: number } // epoch ms, gold
+  interface TradePriceHistory { generatedAt: number; days: number; series: Record<string, TradePricePoint[]> }
+  ```
+  `generatedAt` = server time (epoch ms); only keys with at least one point in the window are
+  present; points are ascending by `t`.
+
+## F.2 Trade history CSV export
+
+- RPC: `trade:exportCsv` `void → TradeCsvExportResult`:
+  `{ canceled: true }` on dialog cancel, else
+  `{ canceled: false; path: string; rows: number; skipped: number }`.
+- Opens a native save dialog parented to the focused/main window, title “Export trade history as
+  CSV”, filter `CSV (*.csv)`, default path `Documents/gw-reforged-trade-history-YYYY-MM-DD.csv`
+  (UTC date). Missing history exports a header-only CSV. Dialog/read/write failures reject with a
+  clear message (`Could not open save dialog…`, `Could not read trade history…`,
+  `Could not write CSV file…`) for the renderer toast.
+- Format: UTF-8 with BOM (`\uFEFF`), RFC 4180 quoting (fields with `"`, `,`, CR/LF are quoted and
+  embedded quotes doubled), CRLF line endings. Columns in order:
+  `timestamp,channel,sender,message,id` — `timestamp` is ISO-8601 UTC; `channel` is
+  `kamadan|ascalon`. `TradeMessage` has no direction/intent/price fields, so no such columns exist.
+  Corrupt/partial lines in `trade-history.jsonl` are skipped and counted in `skipped`; `rows` is
+  the number of exported messages (excluding header).
+
+## F.3 GWToolbox++ binary verification
+
+- Additive optional fields on `ModToolInfo` (only set for `id === 'gwtoolbox'` when installed):
+  - `signatureStatus: 'valid' | 'unsigned' | 'invalid' | 'unknown'`
+  - `signerSubject: string | null` (certificate subject when signed/available)
+  - `sha256: string | null` (lowercase hex of `GWToolbox.exe`)
+  - `peValid: boolean` (valid PE32 x86 image)
+- Verification runs for `<userData>/tools/gwtoolbox/GWToolbox.exe` and is cached per
+  path + mtime + size (polls/`getState()` do not re-hash or respawn PowerShell for an unchanged
+  file). SHA-256 is always computed when readable. PE check: MZ, PE signature, machine `0x014c`
+  (x86) and optional-header magic `0x10b` (PE32); x64/PE32+/non-PE fails.
+- Authenticode: a valid PE32 without an embedded certificate table is `unsigned` directly (no
+  PowerShell spawn). If a certificate table exists on Windows, `Get-AuthenticodeSignature
+  -LiteralPath <path>` (PowerShell, 8 s timeout, path passed via env var) runs and maps
+  `Valid → valid`, `NotSigned → unsigned`, `HashMismatch|NotTrusted → invalid`, anything else
+  (including missing PowerShell/timeout/unparsable output) → `unknown`. Non-Windows never spawns
+  PowerShell: signed files report `unknown`, unsigned remain `unsigned`.
+- Policy: **unsigned/invalid/unknown never blocks GWToolbox++ start or actions** (reported for a
+  UI badge). An **invalid PE32/x86 binary** is reported through the existing `ModToolInfo.error`
+  field (`GWToolbox.exe verification failed: …`) when no action error is present; `signatureStatus`
+  is then `unknown`. Never throws/crashes the mods check.
+
+## F.4 Font scaling config
+
+- `AppConfig.theme.fontScale: number` — default `1.0`, allowed range **0.85–1.3**, rounded to two
+  decimals (helper `clampFontScale` in `src/shared/domain/theme.ts`). Optional in the TypeScript
+  interface for compatibility; the backend always writes it and merges it silently into older
+  configs without warnings. Sanitize clamps out-of-range numbers (warns + falls back to 1.0 on
+  wrong types); `config:update { theme: { fontScale: number } }` clamps numbers and throws
+  `Invalid config: theme.fontScale` for non-numbers/NaN. The renderer applies the scale.

@@ -14,10 +14,11 @@ import {
 import type { AppNotification, NotificationKind } from '@shared/contracts';
 import { useAppStore } from '@renderer/store';
 import { useT, useLocale } from '@renderer/i18n';
-import { rpc, errorMessage } from '@renderer/lib/bridge';
+import { rpc } from '@renderer/lib/bridge';
 import { dayKey, formatRelativeTime } from '@renderer/lib/format';
 import { useClock } from '@renderer/lib/hooks';
 import { cx } from './ui';
+import { localizeBackendError } from '@renderer/lib/errors';
 
 const KIND_META: Record<NotificationKind, { icon: typeof Info; tone: string }> = {
   info: { icon: Info, tone: 'info' },
@@ -51,7 +52,7 @@ export function NotificationPopover() {
       const list = await rpc('notifications:markRead', {});
       setNotifications(list);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setBusy(false);
     }
@@ -64,7 +65,7 @@ export function NotificationPopover() {
       const list = await rpc('notifications:clear');
       setNotifications(list);
     } catch (err) {
-      pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+      pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
     } finally {
       setBusy(false);
     }
@@ -76,7 +77,7 @@ export function NotificationPopover() {
         const list = await rpc('notifications:markRead', { id: n.id });
         setNotifications(list);
       } catch (err) {
-        pushToast({ kind: 'error', title: t('common.error'), message: errorMessage(err) });
+        pushToast({ kind: 'error', title: t('common.error'), message: localizeBackendError(err, t) });
       }
     }
     if (n.view) navigate(n.view);
