@@ -3820,7 +3820,10 @@ NSIS 17:55 local, portable 18:02 local, `latest.json` 18:03 local, smoke/guard 1
 - **Native bridge**: `serde_json` bumped `1.0.150` → `1.0.157` in `native/**/Cargo.toml` + `native/Cargo.lock`; rebuilt `refbridge.dll` **600.064 B**, SHA-256 **`87468c907e5a2dc5bb9a9e047e26eb80676d6ed5ca4494186d3dac579c1393d8`**; the other 4 bridge files are unchanged. The 3 `rustsec/audit-check` ignores (`RUSTSEC-2026-0649/-0650/-0659`) were removed from `.github/workflows/ci.yml` (commit `b9e204b6`); CI Rust audit passes without ignores on `main`.
 - **CI / release**: `.github/workflows/ci.yml` (pinned SHAs, Node + Rust jobs, `npm audit --omit=dev` gate, report-only full audit, Rust advisory scan without ignores); `.github/workflows/release.yml` (tag `v*` / manual dry-run); `.github/workflows/e2e.yml` (nightly + manual E2E smoke); `.github/dependabot.yml`; `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/RELEASE_CHECKLIST.md`, issue/PR templates; `README.en.md` + language switcher.
 
-**E2E workflow notes (`.github/workflows/e2e.yml`):** Electron 45 ships without a `postinstall` download, so the workflow runs `node node_modules/electron/install.js` after `npm ci`. GitHub-hosted Windows runners are en-US, therefore the job sets `GW_REFORGED_UI_LOCALE=de` (flow 02 overrides it per launch for its English first-run test) and a 30-minute timeout.
+**E2E workflow notes (`.github/workflows/e2e.yml`):** Electron 45 ships without a `postinstall` download, so the workflow runs `node node_modules/electron/install.js` after `npm ci`. GitHub-hosted Windows runners are en-US, therefore the job sets `GW_REFORGED_UI_LOCALE=de` (flow 02 overrides it per launch for its English first-run test) and a 30-minute timeout. Two hosted-runner runs on 2026-12-29 (after the QA tests were committed) reached real Electron launches but did not finish green:
+- run 52571509833: flow 12 failed once on a timing race (`quote sparkline missing on watched trend row`; the trend row renders before the async `trade:priceHistory` response). The same step passed in the next run.
+- run 52572829370: flow 12 passed, but flow 03 failed its `no console errors` step because `wiki.guildwars.com` returned HTTP 403 for the skill-icon requests from the GitHub-hosted runner IP (resource-load console errors, not app errors).
+Full local QA E2E is green (12 flows / 120 steps, 120/0/0). The workflow remains without `continue-on-error` so failures stay visible; the remaining failures are a test timing race and an external-hosted network limit, not an app defect.
 
 **QA final E2E (against the final `out/`, not rebuilt):** **12 flows / 120 steps - 120 passed, 0 failed,
 0 skipped in 374.9 s**; app version 1.1.0 verified; `--smoke` subset **50/0 in 79.5 s** (50 steps);
@@ -4021,6 +4024,18 @@ build provenance and creates the GitHub release with its own freshly built/attes
 **the hashes/sizes above describe the locally verified release candidate**; the CI-published release's
 actual asset sizes/hashes may differ and will be recorded after publication. The `v1.1.0` tag and
 release are **not yet created**; publication awaits the user's OK.
+
+**Post-build verification (2026-12-29):**
+- CI on the release-candidate commit `aa7f5ce` (run 52571463665): **success** (Node job + Rust job incl.
+  Rust security audit without ignores).
+- Release workflow dry-run with `-f tag=v1.1.0 -f dry_run=true` (run 52571515037,
+  https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52571515037): **success**, job 6m33s
+  (17:09:33Z–17:16:11Z), workflow artifact **`release-1.1.0` (241,929,952 bytes)**. The dry run built,
+  verified, attested and uploaded its artifacts but published nothing: `gh release list` still shows only
+  v1.0.0, and `git ls-remote --tags origin` still shows only `v1.0.0` → `fb1480dc691c3d300e24c5d1b5c326c9cfc0abb6`.
+- Note: the release workflow's ASCII notes and release body are generated from the `## [1.1.0]` section
+  of `CHANGELOG.md` (English), whereas the local release-candidate `latest.json` uses German ASCII notes
+  (written manually). Asset hashes of a published workflow build will be recorded after publication.
 
 #### Caveats
 
