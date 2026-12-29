@@ -33,7 +33,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref }}
+          # Tag pushes check out the tag; a dry run always checks out the current ref (the tag may not
+          # exist yet); a manual real run checks out the requested tag when given.
+          ref: ${{ github.event_name == 'push' && github.ref || (inputs.dry_run == false && inputs.tag != '' && inputs.tag || github.ref) }}
 
       - name: Setup Node 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
