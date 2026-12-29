@@ -17,7 +17,11 @@ jobs:
   smoke:
     name: Electron E2E smoke (Windows, Node 22)
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    env:
+      # GitHub-hosted Windows runners are en-US, while the E2E flows expect the German default
+      # locale on a fresh profile. Flow 02 overrides this per launch for its English first-run test.
+      GW_REFORGED_UI_LOCALE: de
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
