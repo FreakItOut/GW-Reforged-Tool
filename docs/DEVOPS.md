@@ -3669,6 +3669,11 @@ awaits the Commander's separate GO). Details in the final report.
   (470.935 B / 467.601 B).
 - **Release notes:** German + English, with DE/EN screenshot tables (20 raw URLs) and the download table;
   zero legacy-word occurrences.
+- **Docs follow-up (after publication):** added `README.en.md` (complete English translation of
+  `README.md`, identical links/screenshot table/download data) with a language switcher at the very top
+  of both files (`**Deutsch** · [English](README.en.md)` and `[Deutsch](README.md) · **English**`).
+  This is a docs-only commit after the release: the release assets, `latest.json` and the `v1.0.0` tag
+  (still on `fb1480dc691c3d300e24c5d1b5c326c9cfc0abb6`) are unchanged.
 - **CI (initial failure, resolved):** the first two CI runs
   (https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52402197735 on `3f96739` and
   https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52402677512 on `2926fb5`) failed in

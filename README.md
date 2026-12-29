@@ -1,3 +1,5 @@
+**Deutsch** · [English](README.en.md)
+
 # GW Reforged Tool
 
 **Der moderne Companion für Guild Wars Reforged (v1.0.0)** – Launcher, Mod-Manager, Live-Handel mit Alerts, saisonale Ereignisse, Build-Bibliothek mit echten Guild-Wars-Template-Codes, **eigene injizierte Live-API (ReforgedBridge)**, Fokus-HUD, GWToolbox-Plugin-Verwaltung, **Sprachauswahl direkt in der linken Sidebar (Deutsch/English)** und **Auto-Updater** in einer eigenständigen Desktop-App.
