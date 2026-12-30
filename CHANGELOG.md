@@ -9,6 +9,37 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 _Nothing yet._
 
+## [1.1.1] - 2026-12-30
+
+Hotfix release for GWToolbox 8.35 incompatibility and a game exit crash with GWToolbox.
+
+### Added
+
+- Launcher starts GWToolbox++ with `/localdll /pid <game pid>` so the managed copy in `tools/gwtoolbox/` is loaded instead of the self-updating copy in `Documents\GWToolboxpp\`.
+- `GWTOOLBOX_PINNED_TAG = '8.34_Release'` in `src/main/services/modsService.ts`: GWToolbox install/update resolves the exact GitHub tag `8.34_Release` (no fallback to `latest`).
+- Regression tests for the launcher args, the pinned GWToolbox tag and the Rust safe-read/window-lifecycle guard (Rust tests 67; Vitest 76 files / 1198 tests, unit 51/941, UI 25/257).
+
+### Changed
+
+- GWToolbox++ is pinned to **8.34** (`8.34_Release`) because 8.35 replaced the legacy C++ `gwca.dll` with a new C API, which breaks C++ GWCA plugins like WorldCompletion v0.6.1 (`LoadLibraryW`), and has an open upstream crash-on-exit (`gwdevhub/GWToolboxpp#2791`, `OnUiRoot_UICallback`). Existing self-updated 8.35 copies in `Documents\GWToolboxpp\` are no longer loaded.
+- All game-memory reads in `native/refbridge/src/gwca.rs` use safe process reads (`ReadProcessMemory` on the own process) instead of raw pointer dereferences; new window lifecycle guard stops all GWCA/game-memory calls once the visible Guild Wars main window disappears (actions rejected with `action rejected: game window is closing`).
+- New `native/dist/win-x86/refbridge.dll`: **608,768 B**, SHA-256 `F4CCD717C309086DAAC3C3E5E32798AD4F19795DF38753F9897CEE155F49350A` (other 4 bridge files unchanged).
+
+### Fixed
+
+- Game crash on exit with GWToolbox caused by raw game-memory reads during game teardown in `refbridge.dll` (access violation; older 8.34 crash dumps).
+- WorldCompletion.dll no longer fails to load (kept on GWToolbox 8.34 with legacy C++ GWCA exports).
+
+### Security
+
+- `serde_json` remains at 1.0.157; Rust audit passes without ignores. No new external runtime dependencies.
+
+### Tests
+
+- Vitest: **76 files / 1198 tests** (unit 51/941, UI 25/257).
+- Rust: **67 tests** (28 bridge + 17 core + 13 protocol + 5 injector + 4 mock) – backend report; `verify-package.mjs --build-only` 13/13.
+- Electron E2E for v1.1.1: pending QA re-run against the 1.1.1 build.
+
 ## [1.1.0] - 2026-12-29
 
 Feature and convenience update: 24+ user-approved improvements on top of 1.0.0.

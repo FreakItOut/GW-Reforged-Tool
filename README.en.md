@@ -7,17 +7,17 @@
 
 # GW Reforged Tool
 
-**The modern companion for Guild Wars Reforged (v1.1.0)** – launcher, mod manager, live trade with alerts, seasonal events, build library with real Guild Wars template codes, **own injected live API (ReforgedBridge)**, focus HUD, GWToolbox plugin management, **language selector directly in the left sidebar (Deutsch/English)** and **auto-updater** in a standalone desktop app.
+**The modern companion for Guild Wars Reforged (v1.1.1)** – launcher, mod manager, live trade with alerts, seasonal events, build library with real Guild Wars template codes, **own injected live API (ReforgedBridge)**, focus HUD, GWToolbox plugin management, **language selector directly in the left sidebar (Deutsch/English)** and **auto-updater** in a standalone desktop app.
 
-> **Current version: v1.1.0 – feature and convenience update.** v1.1.0 extends v1.0.0 with 24+ improvements (see **What's new in v1.1.0**): first-run language auto-detection, auto-updater comfort, Focus HUD controls, trade trends and CSV export, font size, GWToolbox signature verification, inventory valuation, accessibility, a "Problem melden" button, onboarding first-steps checklist, lazy-loaded views, localized backend error messages, and the bridge DLL with `serde_json 1.0.157` (audit advisories fixed). The live API is exclusively our own **ReforgedBridge** (`api.mode`: ReforgedBridge / Off). The skill catalog, build template codec and event calendar are this project's own data/implementation (see [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md)).
+> **Current version: v1.1.1 – hotfix release (2026-12-30).** Fixes two issues: (a) **GWToolbox 8.35** broke C++ GWCA plugins such as WorldCompletion v0.6.1 (`LoadLibraryW` fails because 8.35 replaced the legacy C++ `gwca.dll` with a new C API) and has an upstream crash-on-exit bug (gwdevhub/GWToolboxpp#2791) – our launcher now starts GWToolbox with `/localdll` and pins install/update to the known-good **8.34** (`8.34_Release`); already self-updated 8.35 copies in `Documents\GWToolboxpp` are no longer loaded. (b) **Crash on game exit** caused by our injected `refbridge.dll` is fixed: all game-memory reads now go through safe process reads, plus a window-lifecycle guard that stops all GWCA/game-memory calls as soon as the game window disappears (no access violation during teardown). Includes all changes from **v1.1.0** (feature and convenience update) and **v1.0.0**.
 >
-> **Important for existing installations:** `1.0.x` sorts semantically **below** the earlier `1.2.x` line, so the built-in updater cannot "downgrade" a 1.2.x installation – this requires **a one-time manual installation**. Updating from **1.0.0 to 1.1.0** works normally (`1.1.0` > `1.0.0`) once the GitHub release is published; details in [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md).
+> **Important for existing installations:** `1.0.x`/`1.1.x` sort semantically **below** the earlier `1.2.x` line, so the built-in updater cannot "downgrade" a 1.2.x installation – this requires **a one-time manual installation**. Updating from **1.0.0/1.1.0 to 1.1.1** works normally (`1.1.1` > `1.1.0` > `1.0.0`) once the GitHub release is published; details in [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md).
 
 Inspired by *FreakItOut's GW2 Tool* (German-first, dark, feature-deep desktop UI, 500+ tests) – but **without multi-account management**, instead with our own modern design system ("Obsidian & Aurum"), German/English (switchable directly in the sidebar), light/dark and five accent themes. Live data comes exclusively through our own x86 bridge **ReforgedBridge** (Rust + GWCA, own REST/WebSocket protocol).
 
 > **Fan project** – not affiliated with ArenaNet or NCSoft. No game assets included.
 
-**Releases:** [v1.0.0 on GitHub](https://github.com/FreakItOut/GW-Reforged-Tool/releases/tag/v1.0.0) · Repository: [FreakItOut/GW-Reforged-Tool](https://github.com/FreakItOut/GW-Reforged-Tool)
+**Releases:** [v1.1.0 on GitHub](https://github.com/FreakItOut/GW-Reforged-Tool/releases/tag/v1.1.0) · Repository: [FreakItOut/GW-Reforged-Tool](https://github.com/FreakItOut/GW-Reforged-Tool)
 
 ### Screenshots (Deutsch / English)
 
@@ -25,20 +25,32 @@ Every view in both languages (`docs/screenshots/v1.1.0/de/` and `docs/screenshot
 
 | View | Deutsch (path / size) | English (path / size) |
 |---|---|---|
-| Dashboard (dark) | `docs/screenshots/v1.1.0/de/01-dashboard-dark-1440x900.png` — 470,983 B | `docs/screenshots/v1.1.0/en/01-dashboard-dark-1440x900.png` — 467,529 B |
+| Dashboard (dark) | `docs/screenshots/v1.1.0/de/01-dashboard-dark-1440x900.png` — 471,324 B | `docs/screenshots/v1.1.0/en/01-dashboard-dark-1440x900.png` — 467,214 B |
 | Mods | `docs/screenshots/v1.1.0/de/02-mods-dark-1440x900.png` — 256,085 B | `docs/screenshots/v1.1.0/en/02-mods-dark-1440x900.png` — 254,614 B |
-| Trade (feed) | `docs/screenshots/v1.1.0/de/03-trade-feed-dark-1440x900.png` — 196,198 B | `docs/screenshots/v1.1.0/en/03-trade-feed-dark-1440x900.png` — 192,300 B |
+| Trade (feed) | `docs/screenshots/v1.1.0/de/03-trade-feed-dark-1440x900.png` — 202,621 B | `docs/screenshots/v1.1.0/en/03-trade-feed-dark-1440x900.png` — 197,201 B |
 | Trade (alerts) | `docs/screenshots/v1.1.0/de/04-trade-alerts-dark-1440x900.png` — 215,662 B | `docs/screenshots/v1.1.0/en/04-trade-alerts-dark-1440x900.png` — 214,023 B |
-| Builds (editor) | `docs/screenshots/v1.1.0/de/05-builds-editor-dark-1440x900.png` — 250,572 B | `docs/screenshots/v1.1.0/en/05-builds-editor-dark-1440x900.png` — 246,622 B |
-| Events | `docs/screenshots/v1.1.0/de/06-events-dark-1440x900.png` — 382,713 B | `docs/screenshots/v1.1.0/en/06-events-dark-1440x900.png` — 376,958 B |
+| Builds (editor) | `docs/screenshots/v1.1.0/de/05-builds-editor-dark-1440x900.png` — 250,572 B | `docs/screenshots/v1.1.0/en/05-builds-editor-dark-1440x900.png` — 246,613 B |
+| Events | `docs/screenshots/v1.1.0/de/06-events-dark-1440x900.png` — 382,471 B | `docs/screenshots/v1.1.0/en/06-events-dark-1440x900.png` — 376,232 B |
 | Knowledge (Wiki) | `docs/screenshots/v1.1.0/de/07-wiki-dark-1440x900.png` — 210,147 B | `docs/screenshots/v1.1.0/en/07-wiki-dark-1440x900.png` — 205,762 B |
-| Settings | `docs/screenshots/v1.1.0/de/08-settings-dark-1440x900.png` — 226,181 B | `docs/screenshots/v1.1.0/en/08-settings-dark-1440x900.png` — 215,942 B |
-| Dashboard (light) | `docs/screenshots/v1.1.0/de/09-dashboard-light-1440x900.png` — 485,613 B | `docs/screenshots/v1.1.0/en/09-dashboard-light-1440x900.png` — 481,908 B |
-| Kompass (ReforgedBridge) | `docs/screenshots/v1.1.0/de/10-kompass-bridge-dark-1440x900.png` — 277,409 B | `docs/screenshots/v1.1.0/en/10-kompass-bridge-dark-1440x900.png` — 269,355 B |
+| Settings | `docs/screenshots/v1.1.0/de/08-settings-dark-1440x900.png` — 226,359 B | `docs/screenshots/v1.1.0/en/08-settings-dark-1440x900.png` — 216,076 B |
+| Dashboard (light) | `docs/screenshots/v1.1.0/de/09-dashboard-light-1440x900.png` — 485,900 B | `docs/screenshots/v1.1.0/en/09-dashboard-light-1440x900.png` — 481,637 B |
+| Kompass (ReforgedBridge) | `docs/screenshots/v1.1.0/de/10-kompass-bridge-dark-1440x900.png` — 277,347 B | `docs/screenshots/v1.1.0/en/10-kompass-bridge-dark-1440x900.png` — 269,465 B |
 
 You can switch the language directly in the left sidebar (dropdown **Deutsch / English**). More real Electron captures are in [`docs/screenshots/electron/`](docs/screenshots/electron/) (main app), [`docs/screenshots/electron-bridge/`](docs/screenshots/electron-bridge/) (own API with mock bridge) and [`docs/screenshots/electron-v11/`](docs/screenshots/electron-v11/) (updates screens); design drafts in [`docs/screenshots/ui/`](docs/screenshots/ui/), [`docs/screenshots/ui-bridge/`](docs/screenshots/ui-bridge/) and [`docs/screenshots/ui-v11/`](docs/screenshots/ui-v11/).
 
 ---
+
+## What's new in v1.1.1 (hotfix release, 2026-12-30)
+
+- **GWToolbox 8.35 compatibility:**
+  - The launcher now starts GWToolbox++ with `/localdll /pid <game pid>`. `GWToolbox.exe` therefore loads the files managed by us in `tools/gwtoolbox/` instead of the self-updating copy in `Documents\GWToolboxpp\`.
+  - Install/update is pinned to the known-good release tag **`8.34_Release`** (`GWTOOLBOX_PINNED_TAG` in `src/main/services/modsService.ts`, fetched via `repos/gwdevhub/GWToolboxpp/releases/tags/8.34_Release` – **no fallback to `latest`**).
+  - **Why:** GWToolbox **8.35** replaced the legacy C++ `gwca.dll` with a new C API. C++ GWCA plugins such as **WorldCompletion v0.6.1** need the old exports and fail to load (`LoadLibraryW` in `log.txt`). In addition, 8.35 has an open upstream crash-on-exit in `OnUiRoot_UICallback` ([gwdevhub/GWToolboxpp#2791](https://github.com/gwdevhub/GWToolboxpp/issues/2791)).
+  - Already self-updated 8.35 copies in `Documents\GWToolboxpp\` are no longer loaded by our tool; manual downgrades are normally not required.
+- **Exit crash in `refbridge.dll` fixed:** the old bridge had raw game-memory pointer dereferences that could raise an access violation during game teardown (older 8.34 crash dumps). Now **all** game-memory reads use safe process reads (`ReadProcessMemory` on the own process, so invalid addresses return `None` instead of raising), and a **window lifecycle guard** detects when the visible main window of `Gw.exe` disappears and permanently stops all GWCA/game-memory calls (actions are rejected with `action rejected: game window is closing`).
+- **New `refbridge.dll`:** 608,768 B, SHA-256 `F4CCD717C309086DAAC3C3E5E32798AD4F19795DF38753F9897CEE155F49350A` (the other 4 bridge files unchanged). Rust tests: **67** (28 bridge + 17 core + 13 protocol + 5 injector + 4 mock).
+- **Tests:** Vitest **76 files / 1198 tests** (unit 51/941, UI 25/257).
+- **Troubleshooting GWToolbox 8.35 / WorldCompletion / crash on exit:** see **Known limitations** below. Short version: update the tool (1.1.1) or manually downgrade GWToolbox to 8.34 (restore `GWToolboxdll.dll` from a backup, remove the new `gwca.dll` from `Documents\GWToolboxpp`). Known upstream cause: GWToolbox 8.35 / issue #2791.
 
 ## What's new in v1.1.0 (feature and convenience update)
 
@@ -109,6 +121,7 @@ Hero with start/stop, session timer and preset selector, active seasonal event (
 - **Game folder changes** are detected (`game-dir-changed`, `needsApply`) with one-click re-apply; originals are kept per folder and restores from another folder are rejected.
 - **GWToolbox++ plugins**: list, toggle and World Completion preset directly in the Mods card (see v1.0.0 above).
 - **GWToolbox++ verification (v1.1.0):** the Mods card shows PE32/x86 check, Authenticode status and SHA-256 of `GWToolbox.exe` – informational only, never blocks startup.
+- **GWToolbox++ version (v1.1.1):** managed copy pinned to **`8.34_Release`** and started with `/localdll /pid <game pid>`; the self-updating copy in `Documents\GWToolboxpp\` is no longer loaded (no 8.35, no upstream crash on exit, WorldCompletion v0.6.1 keeps working).
 - Conflict and safety hints in the UI; the game folder is never modified without an explicit action.
 
 ### Trade (Kamadan & Ascalon)
@@ -147,7 +160,7 @@ Hero with start/stop, session timer and preset selector, active seasonal event (
 - Checks automatically if desired (~5 s after start, only packaged or with a custom feed URL) and manually in Settings for a newer version; sources: **GitHub Releases** of the configurable repo (default `FreakItOut/GW-Reforged-Tool`) or a **custom `latest.json` URL** (`feedUrl`).
 - **Comfort (v1.1.0):** the background check repeats every 24 h; the tray hint "Update available: vX.Y.Z" jumps to Settings → Updates; option **"Install update automatically on quit"** (`update.installOnQuit`, default off).
 - Shows notes, version and download progress, verifies the download via **SHA-256**, and installs/restarts: installer via the setup file, portable via an extracted restart (confirm dialog, detached helper – the target is only in the environment variable `GW_UPDATE_TARGET`, never on the command line; started literally via .NET `ProcessStartInfo`, so robust for paths with `[`/`]`, spaces, `&` or `%`).
-- **Version note:** because the 1.0/1.1 line sorts below 1.2.x, the updater cannot downgrade an existing 1.2.x installation – install manually once, then updates work normally again. Existing 1.0.0 installs receive v1.1.0 through the built-in updater (`1.1.0` > `1.0.0`).
+- **Version note:** because the 1.0/1.1 line sorts below 1.2.x, the updater cannot downgrade an existing 1.2.x installation – install manually once, then updates work normally again. Existing 1.0.0/1.1.0 installs receive v1.1.1 through the built-in updater (`1.1.1` > `1.1.0` > `1.0.0`).
 - **Beta/test channel & update format:** a beta/test channel is possible without code changes via the custom `latest.json` URL (`feedUrl`, e.g. a pre-release manifest); empty field = GitHub Releases. Updates are always full installer/portable downloads with SHA-256 verification – there is no delta/blockmap patching (the blockmap is shipped as metadata only).
 - Without a published release/manifest a clear error appears (no crash); GitHub rate limits are treated as an info. Details: [`docs/UPDATE_SPEC.md`](docs/UPDATE_SPEC.md).
 
@@ -168,6 +181,8 @@ Guild Wars Wiki search via the MediaWiki API (main process only, 10 s timeout, H
 
 Finished Windows x64 builds are in [`release/`](release/) (unsigned – SmartScreen warning on first start possible):
 
+> **Publication status:** the download table shows the currently published release **v1.1.0**. **v1.1.1** is a hotfix release in preparation; the artifacts/table will be updated after v1.1.1 is published (build/release plan in [`docs/DEVOPS.md`](docs/DEVOPS.md)).
+
 | Artifact | Description | Size | SHA-256 |
 |---|---|---|---|
 | [`GW-Reforged-Tool-1.1.0-x64.exe`](https://github.com/FreakItOut/GW-Reforged-Tool/releases/download/v1.1.0/GW-Reforged-Tool-1.1.0-x64.exe) | NSIS installer (per-user, install folder selectable, desktop/Start Menu shortcut) – **published GitHub release asset** | 127,315,165 B (121.42 MiB) | `AB2DC7DD221EFF0D7186D27086D226418B7835208B347A9DC0CC563F6B312299` |
@@ -183,7 +198,7 @@ Finished Windows x64 builds are in [`release/`](release/) (unsigned – SmartScr
 
 **Release automation & checksums:** releases are built/packaged/verified/attested and published by `.github/workflows/release.yml` (dry run via `gh workflow run release.yml -f dry_run=true`; successful dry run on 2026-12-28, run 52552576639). The published v1.1.0 release was produced by workflow run [52576633393](https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52576633393) (tag push `v1.1.0`, 8m32s); every release includes `SHA256SUMS.txt` (`<hex>  <filename>`) and `latest.json`. Verify e.g. with `Get-FileHash <file> -Algorithm SHA256` or `sha256sum -c SHA256SUMS.txt`. The v1.0.0 release was built and published manually before this workflow existed.
 
-Verification (`node scripts/verify-package.mjs`): **21 passed, 0 failed, 0 warnings** (incl. `resources/bridge/*` byte-identical to `native/dist/win-x86` + PE architecture x86/x64, `refbridge.dll` = `87468C90…C1393D8` and `latest.json` hashes); `out/main/index.js` contains `.portable`, `.dev`, the resolver and the portable shortcut cleanup logic, the renderer bundle contains `sidebar-language`, `nav.language` and the new v1.1.0 markers (`hud:setOptions`, `trade:priceHistory`, `trade:exportCsv`, `font-scale`, `gwtoolbox-verification`, `inventory-valuation`, `report-issue-button`, `updates-install-on-quit`, `onboarding-checklist`); typecheck exit 0, `npm test` **76 files / 1196 tests** (of which `tests/unit` 51/939, `tests/ui` 25/257), `npm run build` exit 0. **Note:** this verification (21/21, smoke, guard) applies to the local release candidate (`out/` built 2026-12-29 16:08 UTC). The tag-driven release workflow rebuilt, tested, packaged and attested everything again when publishing (`npm ci`, tests, build, packaging, attestation); the published values are in the download table above, full measurements are in [`docs/DEVOPS.md`](docs/DEVOPS.md).
+Verification (`node scripts/verify-package.mjs`): **21 passed, 0 failed, 0 warnings** (incl. `resources/bridge/*` byte-identical to `native/dist/win-x86` + PE architecture x86/x64, `refbridge.dll` = `F4CCD717…C1393D8` and `latest.json` hashes); `out/main/index.js` contains `.portable`, `.dev`, the resolver, the portable shortcut cleanup logic and `/localdll`, `8.34_Release`, `GWTOOLBOX_PINNED_TAG`; typecheck exit 0, `npm test` **76 files / 1198 tests** (of which `tests/unit` 51/941, `tests/ui` 25/257), `npm run build` exit 0; portable smoke test (isolated `GW_REFORGED_USER_DATA`, 2026-12-30): app starts, `Starting GW Reforged Tool 1.1.1`, `Windows AppUserModelId: de.freakitout.gwreforgedtool.portable (packaged=true, portable=true)`, `Startup complete`, 0 ERROR lines; **Start Menu guard PASS**: installed `GW Reforged Tool.lnk` unchanged (installed EXE, stable AUMID), transient `GW Reforged Tool Portable.lnk` removed after graceful quit (process ended by itself after 1.1 s), no `Electron.lnk`. **Note:** the table describes the locally verified v1.1.1 release candidate; publication happens via the tag workflow after the user's approval. Until then **v1.1.0** is the currently published version. Full measurements are in [`docs/DEVOPS.md`](docs/DEVOPS.md).
 
 **Requirements:** Windows 10/11 x64; Guild Wars Reforged (e.g. at `E:\GUILD WARS\Gw.exe`; detected automatically or chosen in the app).
 
@@ -197,7 +212,7 @@ npm run dev            # Electron app with HMR
 npm run dev:renderer   # renderer only in the browser (demo bridge, Vite port 5174)
 npm run build          # typecheck + production build to out/
 npm run start          # built app via electron-vite preview
-npm test               # Vitest: 76 files / 1196 tests
+npm test               # Vitest: 76 files / 1198 tests
 npm run test:e2e       # real Electron E2E suite incl. bridge mock and updater flow (requires `npm run build`)
 cargo test --workspace --manifest-path native/Cargo.toml   # Rust tests of the bridge (protocol, collector/parser, GWCA helpers, injector, mock)
 node scripts/build-bridge.mjs   # builds refbridge.dll + injector (x86) + mock → native/dist/win-x86/
@@ -249,9 +264,9 @@ Data directory (default `%APPDATA%\GW Reforged Tool`): `config.json` (+`.bak`), 
 
 ## Tested / Quality
 
-- **Vitest:** 76 files / 1196 tests (full; of which `tests/unit` 51 files / 939 tests and `tests/ui` 25 files / 257 tests), **Rust:** 63 tests (CI native job), typecheck (Node + Web) exit 0 and production build green (v1.1.0).
-- **Electron E2E acceptance:** **12 flows / 120 tests green** – 120 passed, 0 failed, 0 skipped in 374.9 s (QA, 2026-12-28/29, against the final v1.1.0 build, app version 1.1.0 verified, `startMenuGuard` 0 violations, dev-only `Electron.lnk` cleaned up, `releaseShots` 20/20, 10 DE/EN pairs differ). `--smoke` subset: 50 steps in 79.5 s, 0 failed. Details in `docs/qa/last-run.json` (`generatedAt` `2026-12-29T16:53:37.137Z`).
-- **Packaging (v1.1.0, local release candidate):** `verify-package.mjs` **21 passed, 0 failed, 0 warnings**; isolated portable smoke test + Start Menu guard **green** (`Starting GW Reforged Tool 1.1.0`, `.portable` app id in the log, `Startup complete`, 0 ERROR; installed `GW Reforged Tool.lnk` unchanged, transient `GW Reforged Tool Portable.lnk` removed after graceful quit in 1.1 s, no `Electron.lnk`; `leftovers=0`). All measurements and hashes are in [`docs/DEVOPS.md`](docs/DEVOPS.md). The tag-driven release workflow (`.github/workflows/release.yml`) rebuilds and attests fresh assets on publishing – the table above describes the locally verified release candidate, not the CI-built hashes.
+- **Vitest:** 76 files / 1198 tests (full; of which `tests/unit` 51 files / 941 tests and `tests/ui` 25 files / 257 tests), **Rust:** 67 tests (CI native job; 28 bridge + 17 core + 13 protocol + 5 injector + 4 mock), typecheck (Node + Web) exit 0 and production build green (v1.1.1).
+- **Electron E2E acceptance:** **12 flows / 120 tests green** – 120 passed, 0 failed, 0 skipped in 377.3 s (QA, 2026-12-30, against the final v1.1.1 build, app version 1.1.1 verified, `startMenuGuard` 0 violations / 59 `.lnk`, dev-only `Electron.lnk` cleaned up, `releaseShots` 20/20, 10 DE/EN pairs differ). `--smoke` subset: 50 steps in 78.9 s, 0 failed. Details in `docs/qa/last-run.json` (`generatedAt` `2026-12-30T07:31:53.088Z`).
+- **Packaging (v1.1.1, local release candidate):** `verify-package.mjs` **21 passed, 0 failed, 0 warnings**; isolated portable smoke test + Start Menu guard **green** (`Starting GW Reforged Tool 1.1.1`, `.portable` app id in the log, `Startup complete`, 0 ERROR; installed `GW Reforged Tool.lnk` unchanged, transient `GW Reforged Tool Portable.lnk` removed after graceful quit in 1.1 s, no `Electron.lnk`; `leftovers=0`). All measurements and hashes are in [`docs/DEVOPS.md`](docs/DEVOPS.md). The tag-driven release workflow (`.github/workflows/release.yml`) rebuilds and attests fresh assets on publishing; v1.1.1 will only be published after the user's approval (until then v1.1.0 remains the currently published version).
 - **CI:** SHA-pinned actions, Node and Rust jobs, `npm audit --omit=dev --audit-level=high` (0 vulnerabilities) and Rust advisory scan without ignores; release workflow with dry run (verified successfully).
 - Network-dependent live checks during development: Kamadan/Ascalon WS + history, `/trader_quotes` (230/230 items), Guild Wars Wiki search.
 
@@ -272,8 +287,10 @@ Data directory (default `%APPDATA%\GW Reforged Tool`): `config.json` (+`.bak`), 
 - **Inventory valuation (v1.1.0):** only items with a matching trader quote are valued (EN/catalog names plus a few German aliases) – unknown German names count as unvalued and are reported as „X von Y bewertet“.
 - **Auto-updates (delta/blockmap):** updates are always full installer/portable downloads with SHA-256 verification; there is no delta/blockmap patching (the blockmap is metadata only). A beta/test channel is available via the custom `latest.json` URL (`feedUrl`).
 - **No multi-account** (deliberate design decision), no cloud sync, no telemetry; **stage 3** (UI automation in the running game, sending chat) is deliberately not included. The only opt-in UI action is the automatic click on "Spielen" in character select after a character switch.
-- **Taskbar icon / Start Menu (Windows):** the installed app uses ProductName `GW Reforged Tool` and the stable app id `de.freakitout.gwreforgedtool`; the portable build runs as `GW Reforged Tool Portable` with `.portable`, dev/test runs with `.dev` (the id in use is logged at startup). Its transient Start Menu entry is removed on exit. If the shortcut was damaged by an older pre-release version (≤ 1.0.1) or the Electron icon appears: reinstall 1.1.0 or re-create/repair the shortcut and restart Explorer.
+- **Taskbar icon / Start Menu (Windows):** the installed app uses ProductName `GW Reforged Tool` and the stable app id `de.freakitout.gwreforgedtool`; the portable build runs as `GW Reforged Tool Portable` with `.portable`, dev/test runs with `.dev` (the id in use is logged at startup). Its transient Start Menu entry is removed on exit. If the shortcut was damaged by an older pre-release version (≤ 1.0.1) or the Electron icon appears: reinstall 1.1.1 (or the current version) or re-create/repair the shortcut and restart Explorer.
 - **GWToolbox signature (v1.1.0):** verification of `GWToolbox.exe` (PE32/x86, Authenticode status, SHA-256) is informational only; it is not a security gate and does not guarantee the trustworthiness of the file.
+- **GWToolbox 8.35 / WorldCompletion / crash on exit (v1.1.1):** GWToolbox **8.35** replaces the legacy C++ `gwca.dll` with a new C API; C++ GWCA plugins such as **WorldCompletion v0.6.1** can no longer load their old exports (`LoadLibraryW` error in `log.txt`). 8.35 also has a known upstream crash-on-exit ([gwdevhub/GWToolboxpp#2791](https://github.com/gwdevhub/GWToolboxpp/issues/2791), `OnUiRoot_UICallback`). GW Reforged Tool therefore pins install/update to **`8.34_Release`** and starts `GWToolbox.exe` with `/localdll /pid <pid>`; the managed copy in `tools/gwtoolbox/` is loaded and already self-updated 8.35 files in `Documents\GWToolboxpp\` are no longer used. **Troubleshooting:** install 1.1.1 (or manually restore `GWToolboxdll.dll` in `Documents\GWToolboxpp\` from a backup to 8.34, remove the 8.35 `gwca.dll`, and restart GWToolbox/Explorer). The pin can be removed once upstream ships a fix.
+- **Bridge DLL v1.1.1 (exit-crash fix):** `refbridge.dll` **608,768 B**, SHA-256 `F4CCD717C309086DAAC3C3E5E32798AD4F19795DF38753F9897CEE155F49350A`. All game-memory reads use safe process reads (`ReadProcessMemory` on the own process – invalid addresses return `None` instead of an access violation). A window-lifecycle guard detects the disappearance of Guild Wars' main window during exit and permanently stops all GWCA/game-memory calls; actions are then rejected with `action rejected: game window is closing` (visible in `bridge.log`).
 - **QA session note**: in the automated Windows test session Electron did not set `WS_EX_TOPMOST` (a minimal Electron repro showed the same); the HUD flags are set correctly, but always-on-top should be briefly re-checked in normal desktop operation.
 
 ## Lag spikes / diagnostics

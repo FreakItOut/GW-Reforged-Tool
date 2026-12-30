@@ -44,6 +44,10 @@ Each item: [ ] passed, note date + result.
 - [ ] Mods → GWToolbox-Plugin-Karte: Plugin-Liste aus `Documents\GWToolboxpp\<COMPUTERNAME>\plugins\*.dll`, Toggle schreibt `configs/default/modules/Plugins.json` (`enabled_plugins`), unbekannte Keys bleiben erhalten, `.bak`-Backup entsteht.
 - [ ] World-Completion-Preset (Qualität 0/1/2, Restarts 0–64, Relaxation 0–32) wird in `plugins/World Completion.json` gespeichert.
 - [ ] Während GW/GWToolbox läuft sind Änderungen gesperrt (klare Meldung); wirksam nach GWToolbox-Neustart.
+- [ ] GWToolbox-Start mit `/localdll /pid <PID>`: `app.log` enthält `Launched GWToolbox (pid …) /localdll /pid <PID>`; `GWToolboxdll.dll` wird aus `tools/gwtoolbox/` geladen (nicht aus `Documents\GWToolboxpp\`).
+- [ ] GWToolbox ist auf **8.34** (`8.34_Release`) gepinnt: Installation/Aktualisierung über die Mods-Karte lädt den Tag `8.34_Release` (kein `latest`-Fallback); eine vorhandene 8.35-Kopie in `Documents\GWToolboxpp\` wird nicht geladen.
+- [ ] **WorldCompletion** lädt mit GWToolbox 8.34 ohne `LoadLibraryW`-Fehler in GWToolbox `log.txt` und funktioniert im Spiel.
+- [ ] **Sauberes Beenden** mit GWToolbox 8.34 + WorldCompletion: Guild Wars normal beenden (Menü/Fenster schließen) → kein Crash-Dialog, kein Crash-Dump, kein Exit-Code 1/`0xC0000005`, Session endet mit Grund `normal`. `bridge.log` enthält keine Access-Violation/Meldungen; nach Verschwinden des Spielfensters werden ggf. Aktionen mit `action rejected: game window is closing` abgelehnt (Safe-Guard).
 - [ ] Spielordner-Wechsel: „Loadout anwenden“, dann Spielordner in den Einstellungen umbiegen → Banner + `game-dir-changed` + `needsApply`, Ein-Klick erneut anwenden; Restore eines Backups aus altem Ordner → abgelehnt (`game_dir_mismatch`).
 
 ### ReforgedBridge / Kompass / HUD
