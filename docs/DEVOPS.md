@@ -12,7 +12,7 @@ and release procedure for **GW Reforged Tool** (`de.freakitout.gwreforgedtool`, 
 > shutdown guard (new DLL 608.768 B, SHA-256
 > `F4CCD717C309086DAAC3C3E5E32798AD4F19795DF38753F9897CEE155F49350A`).
 > Fresh `out/` for v1.1.1 was built 2026-12-30 07:11 UTC; local RC packaging, smoke/guard and the QA E2E rerun are complete. See the final section
-> **"v1.1.1 Build 2026-12-30 07:35 (AUTHORITATIVE - Release v1.1.1)"**. Publication (tag `v1.1.1`) awaits the user's OK; the current published release remains v1.1.0.
+> **"v1.1.1 Build 2026-12-30 07:35 (AUTHORITATIVE - Release v1.1.1)"**. Publication (tag `v1.1.1`) was completed on 2026-12-30 via the release workflow; the current published release is **v1.1.1**.
 > All earlier builds (through 1.1.0) are superseded and kept for history only.
 
 ---
@@ -4078,12 +4078,12 @@ release are **not yet created**; publication awaits the user's OK.
 
 ### v1.1.1 Build 2026-12-30 07:35 (AUTHORITATIVE - Release v1.1.1)
 
-> **RELEASE CANDIDATE VERIFIED / PUBLICATION PENDING USER OK.** Version `1.1.1` is set in
+> **PUBLISHED 2026-12-30 (v1.1.1).** Version `1.1.1` is set in
 > `package.json` and `package-lock.json` (root `version` + `packages[""].version`; no dependency changes).
 > Final `out/` built 2026-12-30 07:11:42-07:11:44 UTC (not rebuilt), local RC packaged 2026-12-30
 > 07:33-07:35 UTC, `verify-package.mjs` 21/21, portable smoke + Start Menu guard PASS, QA E2E
-> 120/0/0 in 377.3 s. The GitHub release is **not yet created**; the tag-driven release workflow will
-> publish v1.1.1 after the user's OK. The current published release remains **v1.1.0**.
+> 120/0/0 in 377.3 s. The GitHub release **v1.1.1** was published by the tag-driven release workflow
+> (see **Publication (2026-12-30)** below).
 
 **Root causes and evidence (reported 2026-12-30):**
 
@@ -4239,16 +4239,35 @@ Guard states (`GW Reforged Tool.lnk` / `GW Reforged Tool Portable.lnk` / `Electr
 
 #### Release workflow / publication
 
-Tag `v1.1.1` triggers `.github/workflows/release.yml`, which rebuilds, tests, packages, verifies, generates `latest.json` + `SHA256SUMS.txt`, attests build provenance and publishes the GitHub release. The local RC hashes above may therefore differ from the workflow-built release assets. **Not yet tagged or published** - awaiting the user's OK; current published release remains v1.1.0 (https://github.com/FreakItOut/GW-Reforged-Tool/releases/tag/v1.1.0).
+Tag `v1.1.1` triggered `.github/workflows/release.yml`, which rebuilt, tested, packaged, verified, generated `latest.json` + `SHA256SUMS.txt`, attested build provenance and published the GitHub release. The local RC hashes above differ from the workflow-built published release assets (see **Publication (2026-12-30)**).
 
 **Workflow verification on `0cbc726` (2026-12-30, before publication):**
 - CI: https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52704910978 - **success** after one rerun (Node job 2m15s, Rust job 1m06s incl. 67 tests and Rust audit without ignores). The first attempt failed on the timing-sensitive test `tests/unit/gwtoolboxVerify.test.ts` ("reuses the result while the file is unchanged and re-verifies after it changes": expected `runner` 2 calls, got 1 - the fixture is 512 B in both writes, so the cache relies on mtime granularity); the rerun passed. Pre-existing flaky backend test, not changed by devops.
 - E2E workflow: https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52704942348 - **success**, job 2m30s, `TOTAL 50 passed, 0 failed, 0 skipped in 80.4s`, Start Menu AUMID guard OK (12 `.lnk`), dev-only `Electron.lnk` removed.
-- Release dry-run (`-f tag=v1.1.1 -f dry_run=true`): https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52704946344 - **success** (6m51s, 07:40:34Z-07:47:25Z), workflow artifact **`release-1.1.1` (241.939.010 bytes)**, no GitHub release or tag created (`gh release list` and `git ls-remote --tags` still show only v1.0.0 and v1.1.0).
+- **Release dry-run (`-f tag=v1.1.1 -f dry_run=true`):** https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52704946344 - **success** (6m51s, 07:40:34Z-07:47:25Z), workflow artifact **`release-1.1.1` (241.939.010 bytes)**, no GitHub release or tag created (`gh release list` and `git ls-remote --tags` still show only v1.0.0 and v1.1.0).
+
+#### Publication (2026-12-30)
+
+- **Release:** https://github.com/FreakItOut/GW-Reforged-Tool/releases/tag/v1.1.1 - **Latest**, not draft, not prerelease, `publishedAt` `2026-12-30T10:49:37Z`.
+- **Tag:** annotated tag `v1.1.1` (tag object `2da959796f423d5fc2bbed52db19f79025bf3727`, message `GW Reforged Tool v1.1.1`) -> commit **`8ace31e94696811a42bf2695662a6bee78ab9a9d`**.
+- **Workflow run:** https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52733088536 - **success**, job `Build & release (Windows)` **7m54s** (10:41:51Z-10:49:49Z approx.), triggered by pushing tag `v1.1.1`. All steps green; optional minisign step skipped (no secret).
+- **Published assets** (all `state: uploaded`; GitHub digests equal downloaded files):
+  | Asset | Bytes | SHA-256 |
+  |---|---:|---|
+  | `GW-Reforged-Tool-1.1.1-x64.exe` | 127.319.389 | `126B9CFFFEE1D25AB087812D3C4CF9EDC17C0AB649EC6D21E82A989557F03DA3` |
+  | `GW-Reforged-Tool-1.1.1-portable.exe` | 114.609.765 | `E5136C15E585A529EEC2ADE15E21180B764A22C320B7FF5B86CED4C2CC95B31E` |
+  | `GW-Reforged-Tool-1.1.1-x64.exe.blockmap` | 134.496 | `E233DA92D8146A0E8C2FC176FD64812C906351CE0A7BD8126CE043D1409BC833` |
+  | `latest.json` | 2.551 | `FCFE736A27D2B4414D5A72B2CB938C1C6BE8D17CBD21BE33B456240A9B7C4ACC` |
+  | `SHA256SUMS.txt` | 383 | `BEA918900BCE7C2BC42A5FC0DF8599F5BF63F0F6525495E4D0BEF4210F70BF8A` |
+- **Local RC vs published:** local RC values (installer 127.319.393 B `777FE3CB…`, portable 114.607.999 B `3C1D6BF8…`, blockmap 134.497 B `72A00CCC…`, `latest.json` 1.135 B `456B9F9D…`) differ from the workflow-built release assets because the release workflow rebuilds on tag push. README download tables show the published values; the local RC table above remains as the verified candidate.
+- **Public URL checks (no auth):** HTTP **200** for installer, portable, blockmap, `…/download/v1.1.1/latest.json`, `…/download/v1.1.1/SHA256SUMS.txt`; `https://github.com/FreakItOut/GW-Reforged-Tool/releases/latest/download/latest.json` returns HTTP 200 and is byte-identical to the direct `latest.json` (2.551 B). `SHA256SUMS.txt` lines match the published asset digests. Downloaded `latest.json` verified with `node scripts/make-update-manifest.mjs --check --release-dir <temp> --out <temp>\latest.json` -> `[PASS] manifest OK` (version 1.1.1, URLs point to v1.1.1, sizes/hashes match published assets).
+- **Published `latest.json` notes:** ASCII, 1.914 chars / 13 lines, generated from `CHANGELOG.md` `## [1.1.1]` (English); contain GWToolbox `/localdll` + `8.34_Release` pin, safe bridge reads + window guard, new `refbridge.dll`; release body 5.369 chars with GWToolbox/bridge notes, download table and SHA256SUMS link.
+- **Attestations:** `gh attestation verify <file> --repo FreakItOut/GW-Reforged-Tool` exit 0 for installer, portable and blockmap.
+- **Docs sync commit:** `docs: record v1.1.1 publication` on `main`.
 
 #### Caveats
 
 - **GWToolbox pin:** GWToolbox++ is pinned to `8.34_Release` and launched with `/localdll`; remove the pin once upstream fixes #2791 / the C++ GWCA plugin break. Existing self-updated 8.35 files in `Documents\GWToolboxpp\` are not loaded; manual repair notes are in README/RELEASE_CHECKLIST.
 - **Bridge exit guard:** once the game window disappears, collection stops permanently (intended); a game process that creates a new visible window after losing the old one would not be re-detected until the bridge restarts.
 - **Unsigned binaries** (SmartScreen); ping `n/v`; encoded names as „(Name nicht lesbar)“; full-package updates only (no delta); 8 npm dev-only audit findings remain open (production deps 0).
-- **Release workflow:** tag `v1.1.1` triggers `release.yml` (dry run validated for v1.1.0 on 2026-12-29, run 52571515037). Do not publish before user OK.
+- **Release workflow:** tag `v1.1.1` triggered `release.yml`; the workflow-built release was published on 2026-12-30 (run 52733088536).

@@ -5,7 +5,7 @@ SHA-256, and lets the user install/restart. Default source: GitHub Releases of a
 optional custom `latest.json` manifest URL. Signed installers/code signing remain out of scope (unsigned
 binaries → SmartScreen warning on first run of each new version); integrity is enforced via SHA-256.
 
-> **Version reset (1.0.0 line, current public release v1.1.0; v1.1.1 hotfix in preparation):** the
+> **Version reset (1.0.0 line, current public release v1.1.1):** the
 > 1.0.0 line is a fresh start after the 1.2 line. Because `1.0.x`/`1.1.x` sort **below** `1.2.7`, the in-app updater cannot downgrade an
 > existing 1.2.7 install (it only offers newer versions). **One manual install of 1.0.x/1.1.x is required**
 > for those installs; afterwards automatic updates work normally. The first public release was **v1.0.0**
@@ -14,8 +14,8 @@ binaries → SmartScreen warning on first run of each new version); integrity is
 > **v1.1.0** was published through `.github/workflows/release.yml` (tag `v*`, dry run by default via
 > manual dispatch); 1.0.0 installs can update to 1.1.0 normally (`1.1.0` > `1.0.0`). **v1.1.1** is a
 > hotfix release (GWToolbox 8.35 compatibility + bridge exit-crash fix) and updates normally from 1.0.0
-> and 1.1.0 (`1.1.1` > `1.1.0` > `1.0.0`) once published; the release workflow builds, attests and
-> publishes `latest.json` and `SHA256SUMS.txt` from the pushed tag.
+> and 1.1.0 (`1.1.1` > `1.1.0` > `1.0.0`); **v1.1.1 was published on 2026-12-30** by the release
+> workflow, which builds, attests and publishes `latest.json` and `SHA256SUMS.txt` from the pushed tag.
 
 ## 1. Config (`AppConfig.update`, new — defaults)
 
@@ -219,8 +219,9 @@ injected runtime info says so; else `'installer'` if `app.isPackaged`; else `'de
   whose SHA-256 is verified against `latest.json`. There is no delta/blockmap patching. The
   `*.blockmap` file is emitted by electron-builder for tooling/metadata and is included in
   `SHA256SUMS.txt`, but the updater never uses it to patch files.
-- **v1.1.0** is the first release produced by `.github/workflows/release.yml` (triggered by a `v*` tag
-  push or manually with `dry_run=false`). The workflow builds installer + portable, runs the full
+- **v1.1.0** was the first release produced by `.github/workflows/release.yml` (triggered by a `v*` tag
+  push or manually with `dry_run=false`). **v1.1.1** (hotfix, 2026-12-30) was published through the same
+  workflow. The workflow builds installer + portable, runs the full
   `verify-package.mjs`, generates `latest.json` and `SHA256SUMS.txt`, attests build provenance and
   publishes the release assets.
 - **v1.1.0 comfort features:** automatic background check repeats every 24 h while the app runs; tray
