@@ -1,9 +1,9 @@
-// Flow 11 — Auto-Updater end-to-end (v1.1.0) against a local Node HTTP mock update server (127.0.0.1, random port).
+// Flow 11 — Auto-Updater end-to-end (v1.1.1) against a local Node HTTP mock update server (127.0.0.1, random port).
 // Real Electron app (out/, dev/unpackaged → installKind "dev"), fresh temp userData; covers custom manifest
 // feed: available v1.2.0 (notes + asset + relative URLs), save persistence (config.json update.feedUrl),
 // download progress (+1.5 s streaming hold for a real "downloading" capture), SHA-256 verify → downloaded,
 // dev install guard (disabled install button + hint, canInstall:false), checksum_mismatch (v1.2.1 → error,
-// no final file, .part removed), up_to_date (v1.1.0), invalid manifest URL validation in UI, feed reset,
+// no final file, .part removed), up_to_date (v1.1.1), invalid manifest URL validation in UI, feed reset,
 // optional informational default GitHub check. The install button is NEVER clicked; no Gw.exe is launched.
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -30,7 +30,7 @@ import {
   assert,
 } from './lib/harness.mjs';
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 const PAYLOAD_SIZE = 65536; // 64 KiB dummy .exe payload
 const FILE_120 = 'GW-Reforged-Tool-1.2.0-x64.exe';
 const FILE_121 = 'GW-Reforged-Tool-1.2.1-x64.exe';
@@ -44,7 +44,7 @@ const NOTES_120 = [
   '• Kompass-Karten kompakter',
 ].join('\n');
 const NOTES_121 = 'Wartungsupdate 1.2.1 – behebt ein Problem mit der Chat-Anzeige.';
-const NOTES_110 = 'Aktuelle Version 1.1.0 – ReforgedBridge, Auto-Updater, Chat und Inventar-Namen.';
+const NOTES_111 = 'Aktuelle Version 1.1.1 – ReforgedBridge, Auto-Updater, Chat und Inventar-Namen.';
 const PUBLISHED_120 = '2026-12-25T12:00:00.000Z';
 const PUBLISHED_121 = '2026-12-25T13:00:00.000Z';
 
@@ -82,11 +82,11 @@ async function startUpdateServer() {
       },
     },
     '/feeds/up-to-date.json': {
-      version: '1.1.0',
-      notes: NOTES_110,
+      version: '1.1.1',
+      notes: NOTES_111,
       publishedAt: PUBLISHED_120,
       assets: {
-        installer: { url: '/assets/GW-Reforged-Tool-1.1.0-x64.exe', sizeBytes: PAYLOAD_SIZE, sha256: shaOk },
+        installer: { url: '/assets/GW-Reforged-Tool-1.1.1-x64.exe', sizeBytes: PAYLOAD_SIZE, sha256: shaOk },
       },
     },
   };
@@ -133,7 +133,7 @@ async function startUpdateServer() {
       res.end(payloadBad);
       return;
     }
-    if (pathname === '/assets/GW-Reforged-Tool-1.2.0-portable.exe' || pathname === '/assets/GW-Reforged-Tool-1.1.0-x64.exe') {
+    if (pathname === '/assets/GW-Reforged-Tool-1.2.0-portable.exe' || pathname === '/assets/GW-Reforged-Tool-1.1.1-x64.exe') {
       res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': String(payloadOk.length), 'Cache-Control': 'no-store' });
       res.end(payloadOk);
       return;
@@ -295,11 +295,11 @@ export async function run() {
       assert.notEqual(mock.shaDecoy, mock.shaBadServed, 'decoy checksum must differ from the served 1.2.1 payload');
       assert.equal(mock.payloadOk.length, PAYLOAD_SIZE);
       mock.requests.length = 0; // only app traffic from here on
-      return `port=${mock.port}; feeds: available v1.2.0 (relative assets, sha256 ${mock.shaOk.slice(0, 16)}…), mismatch v1.2.1 (decoy sha256 ${mock.shaDecoy.slice(0, 16)}…), up-to-date v1.1.0; payload ${PAYLOAD_SIZE} B`;
+      return `port=${mock.port}; feeds: available v1.2.0 (relative assets, sha256 ${mock.shaOk.slice(0, 16)}…), mismatch v1.2.1 (decoy sha256 ${mock.shaDecoy.slice(0, 16)}…), up-to-date v1.1.1; payload ${PAYLOAD_SIZE} B`;
     });
 
     // ───────────────────────── Launch Electron ─────────────────────────
-    await log.step('launch Electron (fresh temp userData, dev/unpackaged) → Settings → Updates initial state (idle, v1.1.0 dev, defaults)', async () => {
+    await log.step('launch Electron (fresh temp userData, dev/unpackaged) → Settings → Updates initial state (idle, v1.1.1 dev, defaults)', async () => {
       ctx = await launchApp({ tag: 'updater' });
       const page = ctx.page;
       await waitReady(page);
@@ -329,7 +329,7 @@ export async function run() {
       assert.deepEqual(badges, ['Bereit'], `status badge(s) on idle: ${badges.join(' | ')}`);
 
       // Version row + development kind badge
-      assert.equal((await page.locator('.updates-version-num').innerText()).trim(), 'v1.1.0');
+      assert.equal((await page.locator('.updates-version-num').innerText()).trim(), 'v1.1.1');
       assert.equal((await page.locator('.updates-version .badge').innerText()).trim(), 'Entwicklungsversion');
 
       // Config defaults (auto-check on, default repo, empty feed) + controls
@@ -376,7 +376,7 @@ export async function run() {
       assert.equal(boot.updateStatus?.installOnQuit, false, 'bootstrap updateStatus must mirror installOnQuit');
 
       await captureUpdates(page, log, 'updates-01-idle-dark-1440x900', { scrollTo: null });
-      return `viewport ${vp.w}×${vp.h}; nav 8 sections incl. System (Updates active); idle "Noch nicht geprüft" badge "Bereit"; version v1.1.0 · Entwicklungsversion; autoCheck on; repo default; feedUrl ""; config.update defaults; bootstrap.updateStatus idle/dev`;
+      return `viewport ${vp.w}×${vp.h}; nav 8 sections incl. System (Updates active); idle "Noch nicht geprüft" badge "Bereit"; version v1.1.1 · Entwicklungsversion; autoCheck on; repo default; feedUrl ""; config.update defaults; bootstrap.updateStatus idle/dev`;
     });
 
     // ───────────────────────── Invalid manifest URL validation ─────────────────────────
@@ -544,7 +544,7 @@ export async function run() {
       assert.deepEqual((await statusCard.locator('.badge').allInnerTexts()).map((s) => s.trim()), ['Update verfügbar', 'Installer'], 'status + asset badges');
       assert.equal((await statusCard.locator('.updates-state-title').innerText()).trim(), 'Update verfügbar');
       assert.equal((await statusCard.locator('.updates-version-pill').innerText()).trim(), 'v1.2.0');
-      assert.equal((await statusCard.locator('.updates-versions-desc').innerText()).replace(/\s+/g, ' ').trim(), 'Installiert ist derzeit v1.1.0.');
+      assert.equal((await statusCard.locator('.updates-versions-desc').innerText()).replace(/\s+/g, ' ').trim(), 'Installiert ist derzeit v1.1.1.');
       assert.match((await statusCard.locator('.updates-published').innerText()).replace(/\s+/g, ' '), /Veröffentlicht: 25\. Dezember 2026/);
       const notesText = await statusCard.locator('.updates-notes-body').innerText();
       for (const line of ['Neue Funktionen in 1.2.0:', 'Chat-Overlay mit Kanal-Filtern', 'Inventar-Gegenstände mit Namen', 'Auto-Updater mit SHA-256-Prüfung', 'Fehlerbehebungen:', 'Kompass-Karten kompakter']) {
@@ -583,7 +583,7 @@ export async function run() {
       await captureUpdates(page, log, 'updates-05-available-dark-1280x800');
       await resizeMain(ctx, 1440, 900);
       await openUpdates(page);
-      return `feedUrl persisted; check → available: latest 1.2.0, notes (${NOTES_120.split('\n').length} lines), asset installer ${FILE_120} 64 KB sha256 ${mock.shaOk.slice(0, 16)}… url ${mock.expected.assetUrl120} (relative URL resolved); source custom; manifest fetched once (Accept application/json, UA GW-Reforged-Tool/1.1.0); no asset fetched; captured dark/light 1440 + dark 1280`;
+      return `feedUrl persisted; check → available: latest 1.2.0, notes (${NOTES_120.split('\n').length} lines), asset installer ${FILE_120} 64 KB sha256 ${mock.shaOk.slice(0, 16)}… url ${mock.expected.assetUrl120} (relative URL resolved); source custom; manifest fetched once (Accept application/json, UA GW-Reforged-Tool/1.1.1); no asset fetched; captured dark/light 1440 + dark 1280`;
     });
 
     // ───────────────────────── Download → progress → downloaded (dev) ─────────────────────────
@@ -775,8 +775,8 @@ export async function run() {
       return `feed switch reset + cleaned old download; check → available 1.2.1 (sha256 decoy ${mock.shaDecoy.slice(0, 12)}…); download served payload sha256 ${mock.shaBadServed.slice(0, 12)}… → error checksum_mismatch; UI "SHA-256-Prüfsumme stimmt nicht überein – die Datei wurde verworfen…" + "Code: checksum_mismatch" + "Erneut prüfen"; updates/ empty (no final file, no .part); app.log records warning; captured dark/light 1440 + dark 1280`;
     });
 
-    // ───────────────────────── Up to date (v1.1.0) ─────────────────────────
-    await log.step('up-to-date manifest v1.1.0: feed switch → check → up_to_date (no asset, no download button, "Du bist auf dem neuesten Stand.")', async () => {
+    // ───────────────────────── Up to date (v1.1.1) ─────────────────────────
+    await log.step('up-to-date manifest v1.1.1: feed switch → check → up_to_date (no asset, no download button, "Du bist auf dem neuesten Stand.")', async () => {
       const page = ctx.page;
       const statusCard = page.locator('.updates-status-card');
       await setFeedUrl(page, ctx.userData, mock.urls.upToDate);
@@ -789,7 +789,7 @@ export async function run() {
 
       const st = await rpc(page, 'update:getStatus');
       assert.equal(st.state, 'up_to_date');
-      assert.equal(st.latestVersion, '1.1.0');
+      assert.equal(st.latestVersion, '1.1.1');
       assert.equal(st.currentVersion, APP_VERSION);
       assert.equal(st.source, 'custom');
       assert.equal(st.asset, null);
@@ -801,7 +801,7 @@ export async function run() {
 
       assert.deepEqual((await statusCard.locator('.badge').allInnerTexts()).map((s) => s.trim()), ['Aktuell']);
       assert.equal((await statusCard.locator('.updates-state-title').innerText()).trim(), 'Du bist auf dem neuesten Stand.');
-      assert.equal((await statusCard.locator('.updates-state-desc').innerText()).replace(/\s+/g, ' ').trim(), 'Version 1.1.0 ist die neueste verfügbare Version.');
+      assert.equal((await statusCard.locator('.updates-state-desc').innerText()).replace(/\s+/g, ' ').trim(), 'Version 1.1.1 ist die neueste verfügbare Version.');
       assert.equal(await page.locator('#update-download-btn').count(), 0, 'no download button when up to date');
       assert.equal(await page.locator('#update-install-btn').count(), 0, 'no install button when up to date');
       assert.equal(await statusCard.locator('.updates-notes').count(), 0, 'no notes/asset panel when up to date');
@@ -822,7 +822,7 @@ export async function run() {
       await captureUpdates(page, log, 'updates-15-up-to-date-dark-1280x800');
       await resizeMain(ctx, 1440, 900);
       await openUpdates(page);
-      return `check → up_to_date: latest 1.1.0 == current 1.1.0; badge "Aktuell", "Du bist auf dem neuesten Stand." / "Version 1.1.0 ist die neueste verfügbare Version."; asset null, no download/install button, updates/ empty; captured dark/light 1440 + dark 1280`;
+      return `check → up_to_date: latest 1.1.1 == current 1.1.1; badge "Aktuell", "Du bist auf dem neuesten Stand." / "Version 1.1.1 ist die neueste verfügbare Version."; asset null, no download/install button, updates/ empty; captured dark/light 1440 + dark 1280`;
     });
 
     // ───────────────────────── Restore feedUrl + informational GitHub check ─────────────────────────

@@ -215,7 +215,7 @@ export async function run() {
       await sleep(450);
       await shot(page, '17b-settings-diagnostics-dark-1440x900');
       log.note('shot 17b-settings-diagnostics-dark-1440x900.png — diagnostics (9 checks) + log viewer');
-      // v1.1.0: new System section (auto-runs app:systemCheck; button reads „System prüfen“ then „Erneut prüfen“)
+      // v1.1.1: new System section (auto-runs app:systemCheck; button reads „System prüfen“ then „Erneut prüfen“)
       await settingsSection(page, 'System');
       await page.waitForSelector('.system-check-group', { timeout: 10000 }).catch(() => {});
       const sysCheckBtn = page.locator('.settings-content button').filter({ hasText: /System prüfen|Erneut prüfen/i }).first();
@@ -395,7 +395,7 @@ export async function run() {
         if (info.clipped.length) issues.push(`clipped=${info.clipped.length}:${JSON.stringify(info.clipped.slice(0, 3))}`);
         sweep.push(`${v.id}:${issues.length ? issues.join(' ') : 'clean'}`);
       }
-      // also settings sub-sections at 1280 (v1.1.0: 7 sub-sections besides Darstellung, incl. System + Updates)
+      // also settings sub-sections at 1280 (v1.1.1: 7 sub-sections besides Darstellung, incl. System + Updates)
       await navTo(page, 'settings');
       for (const sec of ['Benachrichtigungen', 'Autostart', 'Eigene API', 'System', 'Updates', 'Daten & Sicherung', 'Über']) {
         await settingsSection(page, sec);

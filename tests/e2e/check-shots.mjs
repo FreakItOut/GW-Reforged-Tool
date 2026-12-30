@@ -1,5 +1,5 @@
 // Visual/release screenshot validator (pure Node builtins, no new dependencies).
-// Verifies the curated v1.1.0 release sets under docs/screenshots/v1.1.0/{de,en}:
+// Verifies the curated v1.1.x release sets under docs/screenshots/v1.1.0/{de,en}:
 // - all 20 expected PNGs exist (10 identical filenames per locale)
 // - valid PNG signature + IHDR dimensions exactly 1440x900
 // - sane file size bounds (> 50 KB, < 2 MB)

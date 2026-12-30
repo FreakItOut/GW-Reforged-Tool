@@ -74,7 +74,7 @@ for (const [id, name, file] of FLOWS) {
   }
 }
 
-// v1.1.0 Start Menu cleanup: E2E/dev launches may leave a dev-only `Electron.lnk` pointing at this
+// v1.1.1 Start Menu cleanup: E2E/dev launches may leave a dev-only `Electron.lnk` pointing at this
 // repo's electron.exe. Delete ONLY that shortcut (unrelated Electron.lnk shortcuts stay untouched).
 const startMenuCleanup = cleanupDevElectronStartMenuShortcut(ROOT);
 if (startMenuCleanup.skipped) {
@@ -87,7 +87,7 @@ if (startMenuCleanup.skipped) {
   console.log('\nStart Menu cleanup: no dev-only Electron.lnk present');
 }
 
-// Anti-regression guard (v1.1.0 taskbar icon): unpackaged E2E launches must not leave a Start Menu
+// Anti-regression guard (v1.1.1 taskbar icon): unpackaged E2E launches must not leave a Start Menu
 // shortcut carrying the stable packaged AUMID that points at node_modules\electron\dist\electron.exe.
 const startMenuGuard = inspectStartMenuForStableAumid();
 if (startMenuGuard.skipped) {

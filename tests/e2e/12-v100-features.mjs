@@ -1,11 +1,11 @@
-// Flow 12 — v1.1.0 feature acceptance (real Electron + real backend, seeded temp fixtures only):
+// Flow 12 — v1.1.1 feature acceptance (real Electron + real backend, seeded temp fixtures only):
 // System section (app:systemCheck 9 groups, auto-minimize persistence, Diagnose-Paket button),
 // character auto-login saved names, mods game-dir-changed callouts + backup folder badges/disabled
 // restore, GWToolbox plugins card (toggle, World Completion validation + save, unavailable state),
 // trade price alarms (QuotesTab create/toggle/delete + config validation + trade:quoteAlert handling),
 // unreadable-name placeholders and ping n/v (renderer snapshot handling).
 //
-// All selectors/labels are aligned with the finished v1.1.0 renderer (Phase 2 i18n keys
+// All selectors/labels are aligned with the finished v1.1.1 renderer (Phase 2 i18n keys
 // settings.system.*, trade.quoteAlerts.*, mods.gwtoolbox.*, game.login.saved*). Never click
 // native-dialog buttons, Gw.exe actions or "Loadout anwenden"/"Wiederherstellen".
 import fsp from 'node:fs/promises';
@@ -248,7 +248,7 @@ export async function run() {
       const content = page.locator('.settings-content');
       await content.waitFor({ state: 'visible', timeout: 5000 });
       const diag = await rpc(page, 'app:diagnostics');
-      assert.deepEqual(diag.checks.map((c) => c.id), DIAGNOSTIC_IDS, 'diagnostics must report exactly the 9 v1.1.0 checks');
+      assert.deepEqual(diag.checks.map((c) => c.id), DIAGNOSTIC_IDS, 'diagnostics must report exactly the 9 v1.1.1 checks');
       await page.waitForFunction(() => document.querySelectorAll('.settings-content .system-check-group').length === 9, null, { timeout: 10000 });
       const report = await rpc(page, 'app:systemCheck');
       assert.deepEqual(report.groups.map((g) => g.id), SYSTEM_GROUPS, `systemCheck group ids: ${report.groups.map((g) => g.id).join(',')}`);
@@ -289,7 +289,7 @@ export async function run() {
         label: 'systemCheck rerun finished',
       });
       const appVersionRow = dom.find((g) => g.title === 'App')?.rows.find((r) => r.label === 'App version');
-      assert.equal(appVersionRow?.value, '1.1.0', `App version check row expected 1.1.0, got ${JSON.stringify(appVersionRow)}`);
+      assert.equal(appVersionRow?.value, '1.1.1', `App version check row expected 1.1.1, got ${JSON.stringify(appVersionRow)}`);
       // Auto-minimize toggle (exact aria-label "Tool beim Spielstart minimieren")
       const toggle = content.locator('button[role="switch"][aria-label="Tool beim Spielstart minimieren"]');
       assert.equal(await toggle.count(), 1, 'auto-minimize toggle missing in System section');
@@ -303,7 +303,7 @@ export async function run() {
       await exportBtn.waitFor({ state: 'visible', timeout: 4000 });
       assert.equal(await exportBtn.count(), 1);
       assert.equal(await exportBtn.isDisabled(), false, 'Diagnose-Paket button should be enabled');
-      return `groups [${report.groups.map((g) => g.id).join(', ')}] / ${flatChecks.length} DOM rows match app:systemCheck; App version 1.1.0; rerun ok; auto-minimize=true persisted in config.window; Diagnose-Paket button enabled (not clicked)`;
+      return `groups [${report.groups.map((g) => g.id).join(', ')}] / ${flatChecks.length} DOM rows match app:systemCheck; App version 1.1.1; rerun ok; auto-minimize=true persisted in config.window; Diagnose-Paket button enabled (not clicked)`;
     });
     // ── 2) Character auto-login saved names ──
     await log.step('GameView AutoLoginCard: saved character names chips/combobox persist via config:update, select + remove work', async () => {
@@ -829,7 +829,7 @@ export async function run() {
       return `after relaunch: window.autoMinimizeOnGameStart=true (toggle restored, set back false), savedCharacterNames=['QA Hero'], quoteAlerts=[], World Completion 2/24/16, plugins [GWToolbox, World Completion]`;
     });
 
-    await log.step('no console errors / page errors (main v1.1.0 feature pass)', async () => {
+    await log.step('no console errors / page errors (main v1.1.1 feature pass)', async () => {
       await sleep(300);
       assert.deepEqual(ctx.pageErrors, [], `pageErrors: ${JSON.stringify(ctx.pageErrors)}`);
       assert.deepEqual(ctx.consoleErrors, [], `consoleErrors: ${JSON.stringify(ctx.consoleErrors)}`);

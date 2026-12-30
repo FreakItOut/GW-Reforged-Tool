@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T16:53:37.137Z",
+  "generatedAt": "2026-12-30T07:31:53.088Z",
   "electron": "45.8.2",
   "node": "24.20.0",
   "totals": {
@@ -19,7 +19,7 @@
       {
         "locale": "de",
         "name": "01-dashboard-dark-1440x900.png",
-        "bytes": 470983,
+        "bytes": 471324,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -35,7 +35,7 @@
       {
         "locale": "de",
         "name": "03-trade-feed-dark-1440x900.png",
-        "bytes": 196198,
+        "bytes": 202621,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -59,7 +59,7 @@
       {
         "locale": "de",
         "name": "06-events-dark-1440x900.png",
-        "bytes": 382713,
+        "bytes": 382471,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -75,7 +75,7 @@
       {
         "locale": "de",
         "name": "08-settings-dark-1440x900.png",
-        "bytes": 226181,
+        "bytes": 226359,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -83,7 +83,7 @@
       {
         "locale": "de",
         "name": "09-dashboard-light-1440x900.png",
-        "bytes": 485613,
+        "bytes": 485900,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -91,7 +91,7 @@
       {
         "locale": "de",
         "name": "10-kompass-bridge-dark-1440x900.png",
-        "bytes": 277409,
+        "bytes": 277347,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -99,7 +99,7 @@
       {
         "locale": "en",
         "name": "01-dashboard-dark-1440x900.png",
-        "bytes": 467529,
+        "bytes": 467214,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -115,7 +115,7 @@
       {
         "locale": "en",
         "name": "03-trade-feed-dark-1440x900.png",
-        "bytes": 192300,
+        "bytes": 197201,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -131,7 +131,7 @@
       {
         "locale": "en",
         "name": "05-builds-editor-dark-1440x900.png",
-        "bytes": 246622,
+        "bytes": 246613,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -139,7 +139,7 @@
       {
         "locale": "en",
         "name": "06-events-dark-1440x900.png",
-        "bytes": 376958,
+        "bytes": 376232,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -155,7 +155,7 @@
       {
         "locale": "en",
         "name": "08-settings-dark-1440x900.png",
-        "bytes": 215942,
+        "bytes": 216076,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -163,7 +163,7 @@
       {
         "locale": "en",
         "name": "09-dashboard-light-1440x900.png",
-        "bytes": 481908,
+        "bytes": 481637,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -171,7 +171,7 @@
       {
         "locale": "en",
         "name": "10-kompass-bridge-dark-1440x900.png",
-        "bytes": 269355,
+        "bytes": 269465,
         "width": 1440,
         "height": 900,
         "valid": true
@@ -200,7 +200,7 @@
       "pass": 9,
       "fail": 0,
       "skip": 0,
-      "durationMs": 8688,
+      "durationMs": 8734,
       "results": [
         {
           "step": "window visible with brand + title",
@@ -220,7 +220,7 @@
         {
           "step": "every nav item opens its view without error boundary / blank content",
           "status": "pass",
-          "detail": "dashboard(1698c) game(2352c) mods(2896c) trade(1452c) events(3907c) builds(463c) live(1129c) wiki(702c) settings(1575c)"
+          "detail": "dashboard(1724c) game(2352c) mods(2896c) trade(1567c) events(3920c) builds(463c) live(1129c) wiki(702c) settings(1575c)"
         },
         {
           "step": "sidebar collapse persists (config + reload)",
@@ -255,7 +255,7 @@
       "pass": 9,
       "fail": 0,
       "skip": 0,
-      "durationMs": 15242,
+      "durationMs": 15200,
       "results": [
         {
           "step": "defaults: dark / gold / de",
@@ -310,7 +310,7 @@
       "pass": 9,
       "fail": 0,
       "skip": 0,
-      "durationMs": 14033,
+      "durationMs": 14298,
       "results": [
         {
           "step": "empty library + empty editor import field present",
@@ -335,7 +335,7 @@
         {
           "step": "save build → card appears in library, builds.json persisted",
           "status": "pass",
-          "detail": "saved \"QA Prüfbuild\" id=f1618f80… code=OgVCIiSgu4qRTAAAAAA usedPoints=13"
+          "detail": "saved \"QA Prüfbuild\" id=d483a490… code=OgVCIiSgu4qRTAAAAAA usedPoints=13"
         },
         {
           "step": "copy template code → clipboard matches valid template format",
@@ -365,7 +365,7 @@
       "pass": 7,
       "fail": 0,
       "skip": 0,
-      "durationMs": 11205,
+      "durationMs": 11361,
       "results": [
         {
           "step": "three sub-tabs render: Live-Feed / Alerts / Händlerkurse",
@@ -420,7 +420,7 @@
       "pass": 7,
       "fail": 0,
       "skip": 0,
-      "durationMs": 3329,
+      "durationMs": 3352,
       "results": [
         {
           "step": "mods:getState reports 5 tools, clean profile (nothing installed/staged)",
@@ -465,7 +465,7 @@
       "pass": 11,
       "fail": 0,
       "skip": 0,
-      "durationMs": 12306,
+      "durationMs": 12261,
       "results": [
         {
           "step": "fresh profile: bridge service neutral (unavailable, no error), dashboard live card offline copy",
@@ -530,22 +530,22 @@
       "pass": 8,
       "fail": 0,
       "skip": 0,
-      "durationMs": 9814,
+      "durationMs": 9770,
       "results": [
         {
-          "step": "settings nav lists all 8 v1.1.0 sections (incl. System after Eigene API) and each renders content",
+          "step": "settings nav lists all 8 v1.1.1 sections (incl. System after Eigene API) and each renders content",
           "status": "pass",
           "detail": "sections: Darstellung · Benachrichtigungen · Autostart · Eigene API · System · Updates · Daten & Sicherung · Über — all rendered non-empty; Eigene API modes [ReforgedBridge | Aus] + Fokus-HUD toggle"
         },
         {
-          "step": "Daten & Sicherung: diagnostics list renders all 9 v1.1.0 checks (matches app:diagnostics, no legacy check)",
+          "step": "Daten & Sicherung: diagnostics list renders all 9 v1.1.1 checks (matches app:diagnostics, no legacy check)",
           "status": "pass",
           "detail": "9 checks rendered: game-install:ok game-executable:ok encryption:ok trade-kamadan:ok trade-ascalon:ok refbridge:problem mods-state:ok config-writable:ok autostart:hint"
         },
         {
           "step": "System section: app:systemCheck renders 9 groups (app,system,gpu,storage,game,mods,bridge,gwtoolbox,trade) with checks; auto-minimize toggle persists; Diagnose-Paket button present/enabled (not clicked)",
           "status": "pass",
-          "detail": "9 groups [app, system, gpu, storage, game, mods, bridge, gwtoolbox, trade] / 17 rendered rows match app:systemCheck (labels, values, statuses); App version 1.1.0; bridge=unavailable · mode bridge; rerun ok; auto-minimize toggle persisted true→false; Diagnose-Paket button present+enabled (not clicked)"
+          "detail": "9 groups [app, system, gpu, storage, game, mods, bridge, gwtoolbox, trade] / 17 rendered rows match app:systemCheck (labels, values, statuses); App version 1.1.1; bridge=unavailable · mode bridge; rerun ok; auto-minimize toggle persisted true→false; Diagnose-Paket button present+enabled (not clicked)"
         },
         {
           "step": "log viewer shows lines from app.log",
@@ -563,9 +563,9 @@
           "detail": "OS autostart read as false (toggle aria-checked=\"false\"), left untouched"
         },
         {
-          "step": "Über section: version 1.1.0, runtime versions, credits (no removed provider), disclaimer, license",
+          "step": "Über section: version 1.1.1, runtime versions, credits (no removed provider), disclaimer, license",
           "status": "pass",
-          "detail": "version v1.1.0, 3 credits (no removed provider), disclaimer + MIT license rendered"
+          "detail": "version v1.1.1, 3 credits (no removed provider), disclaimer + MIT license rendered"
         },
         {
           "step": "no console errors / page errors",
@@ -580,7 +580,7 @@
       "pass": 5,
       "fail": 0,
       "skip": 0,
-      "durationMs": 12425,
+      "durationMs": 12023,
       "results": [
         {
           "step": "seed via UI: alert + build + theme (light/jade) + language EN + collapsed sidebar",
@@ -615,7 +615,7 @@
       "pass": 8,
       "fail": 0,
       "skip": 0,
-      "durationMs": 81385,
+      "durationMs": 82667,
       "results": [
         {
           "step": "note",
@@ -635,7 +635,7 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "shot 01-dashboard-dark-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS /\\\\/\\\\ Pumpkin Pie Apple Corn 20e /\\\\/\\\\  GotT 26  a /\\\\/\\\\  ZCoins | Go\",\"sw\":511,\"cw\":354}]"
+          "detail": "shot 01-dashboard-dark-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=3 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB ___ Gelatinous EL Ooze 5e ___ Superior Rune of Holding / Belt Hold\",\"sw\":684,\"cw\":414},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Candy Cane Shards 6e | Essences of Celerity 65e | spamable Party p\",\"sw\":685,\"cw\":353},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Eternal Shield q9 (motivation) insc. 30e /// Celestial Compass q11\",\"sw\":493,\"cw\":389}]"
         },
         {
           "step": "note",
@@ -645,7 +645,7 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "shot 19-command-palette-dark-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS /\\\\/\\\\ Pumpkin Pie Apple Corn 20e /\\\\/\\\\  GotT 26  a /\\\\/\\\\  ZCoins | Go\",\"sw\":511,\"cw\":354}]"
+          "detail": "shot 19-command-palette-dark-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=2 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB ___ Gelatinous EL Ooze 5e ___ Superior Rune of Holding / Belt Hold\",\"sw\":684,\"cw\":414},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Candy Cane Shards 6e | Essences of Celerity 65e | spamable Party p\",\"sw\":685,\"cw\":353}]"
         },
         {
           "step": "note",
@@ -730,12 +730,12 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "shot 02-dashboard-light-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=2 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS 5e = 100k (x4) / Wts Unded Green, gold, purple mini pet  / WTB Amb\",\"sw\":511,\"cw\":326},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB Zealous Bow String 5k /  \\\"Guided by Fate\\\" inscr 10k /  Bow Grip of\",\"sw\":672,\"cw\":361}]"
+          "detail": "shot 02-dashboard-light-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-sender\",\"text\":\"Nobleman Of Ascalon\",\"sw\":131,\"cw\":128}]"
         },
         {
           "step": "note",
           "status": "note",
-          "detail": "shot 03-dashboard-light-violet-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=2 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS 5e = 100k (x4) / Wts Unded Green, gold, purple mini pet  / WTB Amb\",\"sw\":511,\"cw\":326},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB Zealous Bow String 5k /  \\\"Guided by Fate\\\" inscr 10k /  Bow Grip of\",\"sw\":672,\"cw\":361}]"
+          "detail": "shot 03-dashboard-light-violet-1440x900.png — headings=7 overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-sender\",\"text\":\"Nobleman Of Ascalon\",\"sw\":131,\"cw\":128}]"
         },
         {
           "step": "capture light theme + violet accent (1440×900)",
@@ -755,12 +755,12 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "release DE set (9): 01-dashboard-dark-1440x900.png=470983, 02-mods-dark-1440x900.png=256085, 03-trade-feed-dark-1440x900.png=196198, 04-trade-alerts-dark-1440x900.png=215662, 05-builds-editor-dark-1440x900.png=250572, 06-events-dark-1440x900.png=382713, 07-wiki-dark-1440x900.png=210147, 08-settings-dark-1440x900.png=226181, 09-dashboard-light-1440x900.png=485613"
+          "detail": "release DE set (9): 01-dashboard-dark-1440x900.png=471324, 02-mods-dark-1440x900.png=256085, 03-trade-feed-dark-1440x900.png=202621, 04-trade-alerts-dark-1440x900.png=215662, 05-builds-editor-dark-1440x900.png=250572, 06-events-dark-1440x900.png=382471, 07-wiki-dark-1440x900.png=210147, 08-settings-dark-1440x900.png=226359, 09-dashboard-light-1440x900.png=485900"
         },
         {
           "step": "note",
           "status": "note",
-          "detail": "release shot en/01-dashboard-dark-1440x900.png — 467529 bytes, overflowX=0 offscreen=0 clipped=1"
+          "detail": "release shot en/01-dashboard-dark-1440x900.png — 467214 bytes, overflowX=0 offscreen=0 clipped=1"
         },
         {
           "step": "note",
@@ -770,7 +770,7 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "release shot en/03-trade-feed-dark-1440x900.png — 192300 bytes, overflowX=0 offscreen=0 clipped=0"
+          "detail": "release shot en/03-trade-feed-dark-1440x900.png — 197201 bytes, overflowX=0 offscreen=0 clipped=0"
         },
         {
           "step": "note",
@@ -780,12 +780,12 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "release shot en/05-builds-editor-dark-1440x900.png — 246622 bytes, overflowX=0 offscreen=0 clipped=1"
+          "detail": "release shot en/05-builds-editor-dark-1440x900.png — 246613 bytes, overflowX=0 offscreen=0 clipped=1"
         },
         {
           "step": "note",
           "status": "note",
-          "detail": "release shot en/06-events-dark-1440x900.png — 376958 bytes, overflowX=0 offscreen=0 clipped=0"
+          "detail": "release shot en/06-events-dark-1440x900.png — 376232 bytes, overflowX=0 offscreen=0 clipped=0"
         },
         {
           "step": "note",
@@ -795,22 +795,22 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "release shot en/08-settings-dark-1440x900.png — 215942 bytes, overflowX=0 offscreen=0 clipped=0"
+          "detail": "release shot en/08-settings-dark-1440x900.png — 216076 bytes, overflowX=0 offscreen=0 clipped=0"
         },
         {
           "step": "note",
           "status": "note",
-          "detail": "release shot en/09-dashboard-light-1440x900.png — 481908 bytes, overflowX=0 offscreen=0 clipped=0"
+          "detail": "release shot en/09-dashboard-light-1440x900.png — 481637 bytes, overflowX=0 offscreen=0 clipped=2"
         },
         {
           "step": "curated release shots v1.1.0: DE set (9 copied from verified dark/light captures) + EN set (9 live captures after sidebar dropdown → English)",
           "status": "pass",
-          "detail": "DE 9 files (01-dashboard-dark-1440x900.png, 02-mods-dark-1440x900.png, 03-trade-feed-dark-1440x900.png, 04-trade-alerts-dark-1440x900.png, 05-builds-editor-dark-1440x900.png, 06-events-dark-1440x900.png, 07-wiki-dark-1440x900.png, 08-settings-dark-1440x900.png, 09-dashboard-light-1440x900.png); EN 9 live files (01-dashboard-dark-1440x900.png=467529, 02-mods-dark-1440x900.png=254614, 03-trade-feed-dark-1440x900.png=192300, 04-trade-alerts-dark-1440x900.png=214023, 05-builds-editor-dark-1440x900.png=246622, 06-events-dark-1440x900.png=376958, 07-wiki-dark-1440x900.png=205762, 08-settings-dark-1440x900.png=215942, 09-dashboard-light-1440x900.png=481908); theme dark/gold + locale de restored"
+          "detail": "DE 9 files (01-dashboard-dark-1440x900.png, 02-mods-dark-1440x900.png, 03-trade-feed-dark-1440x900.png, 04-trade-alerts-dark-1440x900.png, 05-builds-editor-dark-1440x900.png, 06-events-dark-1440x900.png, 07-wiki-dark-1440x900.png, 08-settings-dark-1440x900.png, 09-dashboard-light-1440x900.png); EN 9 live files (01-dashboard-dark-1440x900.png=467214, 02-mods-dark-1440x900.png=254614, 03-trade-feed-dark-1440x900.png=197201, 04-trade-alerts-dark-1440x900.png=214023, 05-builds-editor-dark-1440x900.png=246613, 06-events-dark-1440x900.png=376232, 07-wiki-dark-1440x900.png=205762, 08-settings-dark-1440x900.png=216076, 09-dashboard-light-1440x900.png=481637); theme dark/gold + locale de restored"
         },
         {
           "step": "note",
           "status": "note",
-          "detail": "shot 20-dashboard-dark-1280x800.png — headings=7 overflowX=0 offscreen=2 clipped=2 OFFSCREEN:[{\"tag\":\"div\",\"cls\":\"event-art\",\"text\":\"\",\"left\":1077,\"right\":1297},{\"tag\":\"svg\",\"cls\":\"\",\"text\":\"\",\"left\":1077,\"right\":1297}] CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS ___ Candy Cane Shards ___ 100 = 5e ___\",\"sw\":265,\"cw\":261},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB TORMENTED SMITING STAFF// Q9 SAURIAN SCYTHE\",\"sw\":351,\"cw\":254}]"
+          "detail": "shot 20-dashboard-dark-1280x800.png — headings=7 overflowX=0 offscreen=2 clipped=4 OFFSCREEN:[{\"tag\":\"div\",\"cls\":\"event-art\",\"text\":\"\",\"left\":1077,\"right\":1297},{\"tag\":\"svg\",\"cls\":\"\",\"text\":\"\",\"left\":1077,\"right\":1297}] CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS ___ 10.000 SWEET ___ 5.000 PARTY ____\",\"sw\":268,\"cw\":261},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Green Weapons - PM Profession or Kind you are looking for __\",\"sw\":399,\"cw\":321},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Q0 8-12 Spears 26e/1a | Aptitude not Attitude 2e/ea | Forget Me No\",\"sw\":669,\"cw\":260},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Z_keys (2e/ea) / War Supplies (12e/stack)\",\"sw\":278,\"cw\":264}]"
         },
         {
           "step": "note",
@@ -820,7 +820,7 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "1280×800 sweep → dashboard:offscreen=2:[{\"tag\":\"div\",\"cls\":\"event-art\",\"text\":\"\",\"left\":1074,\"right\":1300},{\"tag\":\"svg\",\"cls\":\"\",\"text\":\"\",\"left\":1074,\"right\":1300}] clipped=2:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS ___ Candy Cane Shards ___ 100 = 5e ___\",\"sw\":265,\"cw\":261},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTB TORMENTED SMITING STAFF// Q9 SAURIAN SCYTHE\",\"sw\":351,\"cw\":254}] | game:clean | mods:clean | trade:clean | events:clean | builds:clean | live:clean | wiki:clean | settings:clean | settings/Benachrichtigungen:clean | settings/Autostart:clean | settings/Eigene API:clean | settings/System:clean | settings/Updates:clean | settings/Daten & Sicherung:clean | settings/Über:clean"
+          "detail": "1280×800 sweep → dashboard:offscreen=2:[{\"tag\":\"div\",\"cls\":\"event-art\",\"text\":\"\",\"left\":1074,\"right\":1300},{\"tag\":\"svg\",\"cls\":\"\",\"text\":\"\",\"left\":1074,\"right\":1300}] clipped=3:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Eternal Shield q9 (motivation) insc. 30e /// Celestial Compass q11\",\"sw\":493,\"cw\":295},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS ___ 10.000 SWEET ___ 5.000 PARTY ____\",\"sw\":268,\"cw\":261},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Green Weapons - PM Profession or Kind you are looking for __\",\"sw\":399,\"cw\":321}] | game:clean | mods:clean | trade:clean | events:clean | builds:clean | live:clean | wiki:clean | settings:clean | settings/Benachrichtigungen:clean | settings/Autostart:clean | settings/Eigene API:clean | settings/System:clean | settings/Updates:clean | settings/Daten & Sicherung:clean | settings/Über:clean"
         },
         {
           "step": "1280×800: dashboard screenshot + layout sweep over all 9 views",
@@ -830,7 +830,7 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "1440×900 sweep → dashboard:clipped=1:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS 5e = 100k (x4) / Wts Unded Green, gold, purple mini pet  / WTB Amb\",\"sw\":543,\"cw\":326}] | game:clean | mods:clean | trade:clean | events:clean | builds:clipped=1:[{\"cls\":\"truncate\",\"text\":\"Way of the Assassin\",\"sw\":127,\"cw\":108}] | live:clean | wiki:clean | settings:clean"
+          "detail": "1440×900 sweep → dashboard:clipped=1:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Eternal Shield q9 (motivation) insc. 30e /// Celestial Compass q11\",\"sw\":493,\"cw\":389}] | game:clean | mods:clean | trade:clean | events:clean | builds:clipped=1:[{\"cls\":\"truncate\",\"text\":\"Way of the Assassin\",\"sw\":127,\"cw\":108}] | live:clean | wiki:clean | settings:clean"
         },
         {
           "step": "1440×900 view sweep (overflow/clipping data for report)",
@@ -850,22 +850,22 @@
       "pass": 21,
       "fail": 0,
       "skip": 0,
-      "durationMs": 110403,
+      "durationMs": 110870,
       "results": [
         {
           "step": "note",
           "status": "note",
-          "detail": "mock started: pid=27288 port=5291 (preferred 5291) bridgeVersion=1.0.0 gwcaVersion=4.13.1 protocol=1"
+          "detail": "mock started: pid=25208 port=5291 (preferred 5291) bridgeVersion=1.0.0 gwcaVersion=4.13.1 protocol=1"
         },
         {
           "step": "start refbridge-mock.exe: discovery file, health 200 with token, 401 without token, auth header",
           "status": "pass",
-          "detail": "pid=27288 port=5291 discovery=bridge-27288.json shape ok; health 200 ok:true protocol:1 bridgeVersion=1.0.0 gwcaVersion=4.13.1 caps=13; no/wrong token → 401 unauthorized; unknown path → 404 not_found"
+          "detail": "pid=25208 port=5291 discovery=bridge-25208.json shape ok; health 200 ok:true protocol:1 bridgeVersion=1.0.0 gwcaVersion=4.13.1 caps=13; no/wrong token → 401 unauthorized; unknown path → 404 not_found"
         },
         {
           "step": "launch Electron with GW_REFORGED_BRIDGE_DIR (+fresh userData, DISABLE_EXTERNAL, NO_HUD) → auto-discovery connects",
           "status": "pass",
-          "detail": "connected base=http://127.0.0.1:5291 pid=27288 caps=13; snapshot data complete (events=2, chat=1); token absent from snapshot; diagnostics refbridge=ok"
+          "detail": "connected base=http://127.0.0.1:5291 pid=25208 caps=13; snapshot data complete (events=2, chat=1); token absent from snapshot; diagnostics refbridge=ok"
         },
         {
           "step": "Kompass: provider strip + capability chips + Stufe-1 cards (character, vitals, map, title, party, quests, inventory, account, health)",
@@ -875,7 +875,7 @@
         {
           "step": "Kompass Stufe-2 cards: In der Nähe (8 entities, target highlight, filters/search), Skillleiste (8 slots + cooldowns), Ereignis-Feed, Chat (read-only), Gilde & Freunde, Metriken",
           "status": "pass",
-          "detail": "Nearby 8 rows (Ziel=Charr Hunter, chips Alle 8/Spieler 1/Verbündete 1/Gegner 3/NPCs 1/Items 1, filter Gegner→3, search Hunter→1, no-match→reset); Skillleiste 8/8 Slots, 8 cooling; Events 4 rows; Chat 3 rows read-only; Social 5 rows (3 online) Guild Reforged Demo [RFD]; Metriken 24 ms / 60,3 Hz / 00:00:04"
+          "detail": "Nearby 8 rows (Ziel=Charr Hunter, chips Alle 8/Spieler 1/Verbündete 1/Gegner 3/NPCs 1/Items 1, filter Gegner→3, search Hunter→1, no-match→reset); Skillleiste 8/8 Slots, 8 cooling; Events 3 rows; Chat 3 rows read-only; Social 5 rows (3 online) Guild Reforged Demo [RFD]; Metriken 24 ms / 60,3 Hz / 00:00:04"
         },
         {
           "step": "live updates from mock over WebSocket/REST: events + chat increase, HP/tick changes, target highlight alternates (within a few seconds)",
@@ -890,17 +890,17 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "release shot de/10-kompass-bridge-dark-1440x900.png — 277409 bytes, overflowX=0 offscreen=0 clipped=0"
+          "detail": "release shot de/10-kompass-bridge-dark-1440x900.png — 277347 bytes, overflowX=0 offscreen=0 clipped=0"
         },
         {
           "step": "note",
           "status": "note",
-          "detail": "release shot en/10-kompass-bridge-dark-1440x900.png — 269355 bytes, overflowX=0 offscreen=0 clipped=0"
+          "detail": "release shot en/10-kompass-bridge-dark-1440x900.png — 269465 bytes, overflowX=0 offscreen=0 clipped=0"
         },
         {
-          "step": "release v1.1.0 shot: Kompass bridge connected DE + EN into docs/screenshots/v1.1.0/{de,en}/10-kompass-bridge-dark-1440x900.png (sidebar language dropdown)",
+          "step": "release v1.1.1 shot: Kompass bridge connected DE + EN into docs/screenshots/v1.1.0/{de,en}/10-kompass-bridge-dark-1440x900.png (sidebar language dropdown)",
           "status": "pass",
-          "detail": "DE 277409 B + EN 269355 B saved to docs/screenshots/v1.1.0/{de,en}/10-kompass-bridge-dark-1440x900.png; locale restored de"
+          "detail": "DE 277347 B + EN 269465 B saved to docs/screenshots/v1.1.0/{de,en}/10-kompass-bridge-dark-1440x900.png; locale restored de"
         },
         {
           "step": "note",
@@ -965,7 +965,7 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "shot 09-dashboard-bridge-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
+          "detail": "shot 09-dashboard-bridge-dark-1440x900.png — overflowX=0 offscreen=0 clipped=3 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Eternal Shield q9 (motivation) insc. 30e /// Celestial Compass q11\",\"sw\":493,\"cw\":389},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Scythe Grip Paragon 4e| Scythe Grip Elementalist 4e| Bow Grip Fort\",\"sw\":617,\"cw\":346},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS /\\\\/\\\\ Pumpkin Pie Apple Corn 20e /\\\\/\\\\  GotT 26  a /\\\\/\\\\  ZCoins | Go\",\"sw\":511,\"cw\":354}]"
         },
         {
           "step": "screenshots dark 1440×900: Kompass top/mid/bottom, Settings Eigene API, Dashboard live card",
@@ -1015,7 +1015,7 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "shot 15-dashboard-bridge-light-1440x900.png — overflowX=0 offscreen=0 clipped=1 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS 5e = 100k (x4) / Wts Unded Green, gold, purple mini pet  / WTB Amb\",\"sw\":543,\"cw\":326}]"
+          "detail": "shot 15-dashboard-bridge-light-1440x900.png — overflowX=0 offscreen=0 clipped=3 CLIPPED:[{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Scythe Grip Enchanting 4e/ea | Zealous Axe Haft 1e | Zealous Sword\",\"sw\":699,\"cw\":346},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Eternal Shield q9 (motivation) insc. 30e /// Celestial Compass q11\",\"sw\":493,\"cw\":389},{\"cls\":\"ticker-msg truncate\",\"text\":\"WTS Scythe Grip Paragon 4e| Scythe Grip Elementalist 4e| Bow Grip Fort\",\"sw\":617,\"cw\":346}]"
         },
         {
           "step": "screenshots light 1440×900: Kompass top/mid/bottom + Settings Eigene API + Dashboard live card",
@@ -1095,7 +1095,7 @@
         {
           "step": "Settings → Eigene API: sections/controls render (mode segmented, toggles, poll interval, entity range/max entities, status grid, caps, buttons)",
           "status": "pass",
-          "detail": "8 settings sections (incl. System + Updates); mode segmented [ReforgedBridge | Aus] active=ReforgedBridge; HUD toggle present (closed); badge Aktiv; toggles enabled/inject true; poll 4 options (1s/2s/3s/5s); range 1500 m / max 200; status Verbunden port=5291 v1.0.0 GWCA 4.13.1 pid=27288 protocol=v1, 13 caps; buttons [Jetzt injizieren | Neu suchen]"
+          "detail": "8 settings sections (incl. System + Updates); mode segmented [ReforgedBridge | Aus] active=ReforgedBridge; HUD toggle present (closed); badge Aktiv; toggles enabled/inject true; poll 4 options (1s/2s/3s/5s); range 1500 m / max 200; status Verbunden port=5291 v1.0.0 GWCA 4.13.1 pid=25208 protocol=v1, 13 caps; buttons [Jetzt injizieren | Neu suchen]"
         },
         {
           "step": "Settings persist + clamp: poll interval → 2000 ms, entity range → 2000 (clamp 5000) + max entities → 42 (clamp 10), inject toggle off/on; snapshot entities follow range/limit",
@@ -1105,32 +1105,32 @@
         {
           "step": "\"Bridge aktivieren\" off → bridge service stops (unavailable, data reset, actions rejected), Settings/Kompass/Dashboard show disabled state (bridge-only, no fallback provider); on → reconnects",
           "status": "pass",
-          "detail": "enabled=false persisted → bridge unavailable (caps 0, data reset, port null, stays off after 1.4 s, rescan no-op); actions rejected (applyBuild/setCharacter/inject \"disabled\"); Settings badge Deaktiviert, status badge Deaktiviert, note + disabled buttons; diagnostics refbridge neutral; Dashboard \"Eigene API / Deaktiviert / ReforgedBridge ist deaktiviert\"; Kompass disabled setup + warning callout (no fallback card); enabled=true → connected pid=27288, data restored, Kompass connected"
+          "detail": "enabled=false persisted → bridge unavailable (caps 0, data reset, port null, stays off after 1.4 s, rescan no-op); actions rejected (applyBuild/setCharacter/inject \"disabled\"); Settings badge Deaktiviert, status badge Deaktiviert, note + disabled buttons; diagnostics refbridge neutral; Dashboard \"Eigene API / Deaktiviert / ReforgedBridge ist deaktiviert\"; Kompass disabled setup + warning callout (no fallback card); enabled=true → connected pid=25208, data restored, Kompass connected"
         },
         {
           "step": "note",
           "status": "note",
-          "detail": "mock started: pid=25024 port=5291 (preferred 5291) bridgeVersion=1.0.0 gwcaVersion=4.13.1 protocol=1"
+          "detail": "mock started: pid=2556 port=5291 (preferred 5291) bridgeVersion=1.0.0 gwcaVersion=4.13.1 protocol=1"
         },
         {
           "step": "bridge-only mode \"ReforgedBridge\": reconnects; stops mock → disconnected setup without fallback card + diagnostics refbridge=false; restart mock + rescan → reconnects",
           "status": "pass",
-          "detail": "bridge mode (2 modes [ReforgedBridge | Aus]): connected pid=27288; mock stopped → state=unavailable (error=\"fetch failed\"), diagnostics refbridge=ok:false; live setup without fallback card/URL input, 3 bridge actions enabled; mock restarted pid=25024 + \"Erneut suchen\" → connected pid=25024, 13 caps"
+          "detail": "bridge mode (2 modes [ReforgedBridge | Aus]): connected pid=25208; mock stopped → state=unavailable (error=\"fetch failed\"), diagnostics refbridge=ok:false; live setup without fallback card/URL input, 3 bridge actions enabled; mock restarted pid=2556 + \"Erneut suchen\" → connected pid=2556, 13 caps"
         },
         {
           "step": "mode \"Aus\": API-off state on Kompass, sidebar \"Live-API / Deaktiviert\", dashboard \"Live-API\" disabled copy; back to ReforgedBridge reconnects",
           "status": "pass",
-          "detail": "off: bridge unavailable, Kompass \"Live-API ist deaktiviert\" / badge \"Live-API deaktiviert\" / \"Einstellungen öffnen\", sidebar \"Live-API / Deaktiviert\", dashboard title=\"Live-API\" + \"Live-API deaktiviert\"; ReforgedBridge → connected pid=25024, sidebar \"Eigene API / Online\""
+          "detail": "off: bridge unavailable, Kompass \"Live-API ist deaktiviert\" / badge \"Live-API deaktiviert\" / \"Einstellungen öffnen\", sidebar \"Live-API / Deaktiviert\", dashboard title=\"Live-API\" + \"Live-API deaktiviert\"; ReforgedBridge → connected pid=2556, sidebar \"Eigene API / Online\""
         },
         {
           "step": "Settings \"Jetzt injizieren\" with no game running → graceful error toast (no crash, no Gw.exe, bridge stays connected)",
           "status": "pass",
-          "detail": "toast \"Injektion fehlgeschlagen · Kein laufendes Gw.exe gefunden – starte das Spiel zuerst.\"; game state stopped; bridge still connected pid=25024; \"Neu suchen\" no-op safe"
+          "detail": "toast \"Injektion fehlgeschlagen · Kein laufendes Gw.exe gefunden – starte das Spiel zuerst.\"; game state stopped; bridge still connected pid=2556; \"Neu suchen\" no-op safe"
         },
         {
           "step": "final config api subtree equals defaults + token hygiene (config/app.log/bridge.log/snapshot) + diagnostics",
           "status": "pass",
-          "detail": "config.api={\"mode\":\"bridge\",\"bridge\":{\"enabled\":true,\"injectOnLaunch\":true,\"pollIntervalMs\":1000,\"entityRange\":1500,\"maxEntities\":200}}; config.version=1; defaults hudOpen=false autoMinimize=false savedCharacterNames=[] quoteAlerts=[]; token absent from config.json, logs/app.log, bridge.log, bridge:getSnapshot; diagnostics refbridge=ok; discovery bridge-25024.json pid=25024 port=5291"
+          "detail": "config.api={\"mode\":\"bridge\",\"bridge\":{\"enabled\":true,\"injectOnLaunch\":true,\"pollIntervalMs\":1000,\"entityRange\":1500,\"maxEntities\":200}}; config.version=1; defaults hudOpen=false autoMinimize=false savedCharacterNames=[] quoteAlerts=[]; token absent from config.json, logs/app.log, bridge.log, bridge:getSnapshot; diagnostics refbridge=ok; discovery bridge-2556.json pid=2556 port=5291"
         },
         {
           "step": "legacy config migration: old \"auto\" API mode → bridge + legacy HUD flag → window.hudOpen (legacy block stripped); old removed-provider mode → off; legacy settings section gone",
@@ -1150,12 +1150,12 @@
       "pass": 11,
       "fail": 0,
       "skip": 0,
-      "durationMs": 64729,
+      "durationMs": 65351,
       "results": [
         {
           "step": "start local mock update server (127.0.0.1, random port): manifests + 64 KiB payloads with valid sha256",
           "status": "pass",
-          "detail": "port=51942; feeds: available v1.2.0 (relative assets, sha256 ef4636928161808e…), mismatch v1.2.1 (decoy sha256 3edc84b6f38bbf7b…), up-to-date v1.1.0; payload 65536 B"
+          "detail": "port=59083; feeds: available v1.2.0 (relative assets, sha256 ef4636928161808e…), mismatch v1.2.1 (decoy sha256 3edc84b6f38bbf7b…), up-to-date v1.1.1; payload 65536 B"
         },
         {
           "step": "note",
@@ -1163,9 +1163,9 @@
           "detail": "v10 shot updates-01-idle-dark-1440x900.png — overflowX=0 offscreen=0 clipped=0"
         },
         {
-          "step": "launch Electron (fresh temp userData, dev/unpackaged) → Settings → Updates initial state (idle, v1.1.0 dev, defaults)",
+          "step": "launch Electron (fresh temp userData, dev/unpackaged) → Settings → Updates initial state (idle, v1.1.1 dev, defaults)",
           "status": "pass",
-          "detail": "viewport 1440×900; nav 8 sections incl. System (Updates active); idle \"Noch nicht geprüft\" badge \"Bereit\"; version v1.1.0 · Entwicklungsversion; autoCheck on; repo default; feedUrl \"\"; config.update defaults; bootstrap.updateStatus idle/dev"
+          "detail": "viewport 1440×900; nav 8 sections incl. System (Updates active); idle \"Noch nicht geprüft\" badge \"Bereit\"; version v1.1.1 · Entwicklungsversion; autoCheck on; repo default; feedUrl \"\"; config.update defaults; bootstrap.updateStatus idle/dev"
         },
         {
           "step": "Updates comfort: installOnQuit toggle (default off) → config.update.installOnQuit=true + update:status mirror → survives page reload → toggle off again",
@@ -1205,7 +1205,7 @@
         {
           "step": "custom manifest v1.2.0 via UI: feedUrl persists in config.json → \"Jetzt prüfen\" → available (1.2.0, notes, installer asset 64 KB, sha256, relative URL resolved, source custom)",
           "status": "pass",
-          "detail": "feedUrl persisted; check → available: latest 1.2.0, notes (7 lines), asset installer GW-Reforged-Tool-1.2.0-x64.exe 64 KB sha256 ef4636928161808e… url http://127.0.0.1:51942/assets/GW-Reforged-Tool-1.2.0-x64.exe (relative URL resolved); source custom; manifest fetched once (Accept application/json, UA GW-Reforged-Tool/1.1.0); no asset fetched; captured dark/light 1440 + dark 1280"
+          "detail": "feedUrl persisted; check → available: latest 1.2.0, notes (7 lines), asset installer GW-Reforged-Tool-1.2.0-x64.exe 64 KB sha256 ef4636928161808e… url http://127.0.0.1:59083/assets/GW-Reforged-Tool-1.2.0-x64.exe (relative URL resolved); source custom; manifest fetched once (Accept application/json, UA GW-Reforged-Tool/1.1.1); no asset fetched; captured dark/light 1440 + dark 1280"
         },
         {
           "step": "note",
@@ -1268,9 +1268,9 @@
           "detail": "v10 shot updates-15-up-to-date-dark-1280x800.png — overflowX=0 offscreen=0 clipped=0"
         },
         {
-          "step": "up-to-date manifest v1.1.0: feed switch → check → up_to_date (no asset, no download button, \"Du bist auf dem neuesten Stand.\")",
+          "step": "up-to-date manifest v1.1.1: feed switch → check → up_to_date (no asset, no download button, \"Du bist auf dem neuesten Stand.\")",
           "status": "pass",
-          "detail": "check → up_to_date: latest 1.1.0 == current 1.1.0; badge \"Aktuell\", \"Du bist auf dem neuesten Stand.\" / \"Version 1.1.0 ist die neueste verfügbare Version.\"; asset null, no download/install button, updates/ empty; captured dark/light 1440 + dark 1280"
+          "detail": "check → up_to_date: latest 1.1.1 == current 1.1.1; badge \"Aktuell\", \"Du bist auf dem neuesten Stand.\" / \"Version 1.1.1 ist die neueste verfügbare Version.\"; asset null, no download/install button, updates/ empty; captured dark/light 1440 + dark 1280"
         },
         {
           "step": "note",
@@ -1280,12 +1280,12 @@
         {
           "step": "note",
           "status": "note",
-          "detail": "informational default GitHub check: state=up_to_date latest=1.0.0 source=github asset=none (no download/install clicked, no GitHub asset fetched)"
+          "detail": "informational default GitHub check: state=error error=\"http 403 (rate limit)\" source=github asset=none ui=\"Zugriff verweigert (HTTP 403) – vermutlich hat GitHub das API-Limit erreicht. Bitte später\" (no download/install clicked, no GitHub asset fetched)"
         },
         {
           "step": "restore custom manifest URL to empty via UI → config.json update.feedUrl=\"\" + status reset to idle; informational default GitHub check (tolerant, no download)",
           "status": "pass",
-          "detail": "feedUrl cleared via UI → config.update.feedUrl=\"\" (defaults restored), status reset to idle, meta row hidden, screenshot updates-16; informational GitHub check (tolerant): state=up_to_date latest=1.0.0 source=github asset=none"
+          "detail": "feedUrl cleared via UI → config.update.feedUrl=\"\" (defaults restored), status reset to idle, meta row hidden, screenshot updates-16; informational GitHub check (tolerant): state=error error=\"http 403 (rate limit)\" source=github asset=none ui=\"Zugriff verweigert (HTTP 403) – vermutlich hat GitHub das API-Limit erreicht. Bitte später\""
         },
         {
           "step": "no console errors / page errors across the updater flow",
@@ -1300,12 +1300,12 @@
       "pass": 15,
       "fail": 0,
       "skip": 0,
-      "durationMs": 31099,
+      "durationMs": 31138,
       "results": [
         {
           "step": "Settings → System: app:systemCheck 9 groups rendered (app,system,gpu,storage,game,mods,bridge,gwtoolbox,trade); diagnostics 9 checks; auto-minimize persists; Diagnose-Paket button enabled (not clicked)",
           "status": "pass",
-          "detail": "groups [app, system, gpu, storage, game, mods, bridge, gwtoolbox, trade] / 18 DOM rows match app:systemCheck; App version 1.1.0; rerun ok; auto-minimize=true persisted in config.window; Diagnose-Paket button enabled (not clicked)"
+          "detail": "groups [app, system, gpu, storage, game, mods, bridge, gwtoolbox, trade] / 18 DOM rows match app:systemCheck; App version 1.1.1; rerun ok; auto-minimize=true persisted in config.window; Diagnose-Paket button enabled (not clicked)"
         },
         {
           "step": "GameView AutoLoginCard: saved character names chips/combobox persist via config:update, select + remove work",
@@ -1315,7 +1315,7 @@
         {
           "step": "mods game-dir-changed: ModsView banner + Dashboard/GameView callouts, backup gameDir badge + disabled restore on folder mismatch",
           "status": "pass",
-          "detail": "mods:getState game-dir-changed (gameDir=C:\\Users\\FreakItOut\\AppData\\Local\\Temp\\gwrt-e2e-v100-Rtmnhl\\fake-game, applied=c:\\gwrt-applied-game); ModsView banner + Dashboard .mods-dir-change + GameView .game-gamedir (apply not clicked); backup qa-old-dir badge+disabled restore, qa-current-dir enabled"
+          "detail": "mods:getState game-dir-changed (gameDir=C:\\Users\\FreakItOut\\AppData\\Local\\Temp\\gwrt-e2e-v100-wUv01l\\fake-game, applied=c:\\gwrt-applied-game); ModsView banner + Dashboard .mods-dir-change + GameView .game-gamedir (apply not clicked); backup qa-old-dir badge+disabled restore, qa-current-dir enabled"
         },
         {
           "step": "ModsView GWToolbox tool card verification badge (data-testid=gwtoolbox-verification, data-status, SHA-256 prefix)",
@@ -1325,7 +1325,7 @@
         {
           "step": "ModsView GWToolbox card: profile, plugin toggles persist in Plugins.json (unknown keys kept), World Completion preset validation + save persist fields",
           "status": "pass",
-          "detail": "GWToolbox profile C:\\Users\\FreakItOut\\AppData\\Local\\Temp\\gwrt-e2e-v100-Rtmnhl\\gwtoolbox-profile: 3 plugins ([on,off,on]), Inventory toggle on/off persisted w/ qa_keep preserved; WC validation rejected 65, -1, 1.5, 33 without writing; saved quality=2 restarts=24 passes=16 w/ unknown keys preserved"
+          "detail": "GWToolbox profile C:\\Users\\FreakItOut\\AppData\\Local\\Temp\\gwrt-e2e-v100-wUv01l\\gwtoolbox-profile: 3 plugins ([on,off,on]), Inventory toggle on/off persisted w/ qa_keep preserved; WC validation rejected 65, -1, 1.5, 33 without writing; saved quality=2 restarts=24 passes=16 w/ unknown keys preserved"
         },
         {
           "step": "QuotesTab price alarms: invalid config rejected by backend; create/toggle/delete via QuotesTab row bell persists trade.quoteAlerts",
@@ -1363,7 +1363,7 @@
           "detail": "after relaunch: window.autoMinimizeOnGameStart=true (toggle restored, set back false), savedCharacterNames=['QA Hero'], quoteAlerts=[], World Completion 2/24/16, plugins [GWToolbox, World Completion]"
         },
         {
-          "step": "no console errors / page errors (main v1.1.0 feature pass)",
+          "step": "no console errors / page errors (main v1.1.1 feature pass)",
           "status": "pass",
           "detail": "consoleErrors=0 pageErrors=0 networkNoise=0"
         },

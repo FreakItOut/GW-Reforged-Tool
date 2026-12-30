@@ -16,7 +16,7 @@ export const ELECTRON_EXE = path.join(ROOT, 'node_modules', 'electron', 'dist', 
 export const SHOT_DIR = path.join(ROOT, 'docs', 'screenshots', 'electron');
 export const BRIDGE_SHOT_DIR = path.join(ROOT, 'docs', 'screenshots', 'electron-bridge');
 export const V10_SHOT_DIR = path.join(ROOT, 'docs', 'screenshots', 'electron-v10');
-/** Curated public release screenshots (v1.1.0): <dir>/de and <dir>/en with identical filenames. */
+/** Curated public release screenshots (v1.1.0 set, also used by the v1.1.1 hotfix): <dir>/de and <dir>/en with identical filenames. */
 export const RELEASE_SHOT_DIR = path.join(ROOT, 'docs', 'screenshots', 'v1.1.0');
 export const MAIN_ENTRY = path.join(ROOT, 'out', 'main', 'index.js');
 
@@ -533,7 +533,7 @@ export function createLogger(name) {
 }
 
 /**
- * Anti-regression guard (v1.1.0 taskbar-icon hotfix, pure Node builtins, read-only):
+ * Anti-regression guard (v1.1.1 taskbar-icon hotfix, pure Node builtins, read-only):
  * Unpackaged/dev runs (electron.exe, i.e. every E2E launch) must use the `.dev` AUMID and never
  * leave a Start Menu shortcut that carries the STABLE packaged AUMID
  * (`de.freakitout.gwreforgedtool`, not `.dev`) while pointing at electron.exe.
@@ -583,7 +583,7 @@ export function inspectStartMenuForStableAumid() {
 }
 
 /**
- * v1.1.0 cleanup helper (Windows, Node builtins): remove the dev-only Start Menu shortcut
+ * v1.1.1 cleanup helper (Windows, Node builtins): remove the dev-only Start Menu shortcut
  * `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Electron.lnk` ONLY when its target is this
  * repository's `node_modules\electron\dist\electron.exe`. Unrelated Electron.lnk shortcuts from
  * other projects are left untouched.
