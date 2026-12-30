@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -241,8 +241,16 @@ describe('createGWToolboxVerifier cache (path + mtime + size)', () => {
     expect(third.signatureStatus).toBe('valid');
     expect(runner).toHaveBeenCalledTimes(1);
 
-    // Different content size → cache miss and re-verification.
-    writeFileSync(path, peFixture({ cert: { offset: 0x400, size: 0x800 }, extra: 64, marker: 0x55 }));
+    // Rewrite with different content/size AND explicitly advance mtime past filesystem timestamp
+    // granularity (a rapid same-size rewrite can keep the same mtime tick, which would hit the
+    // path+mtime+size cache deterministically instead of testing re-verification).
+    const beforeStat = statSync(path);
+    writeFileSync(path, peFixture({ cert: { offset: 0x400, size: 0x800 }, extra: 512, marker: 0x55 }));
+    const bumped = new Date(Math.max(Date.now() + 5000, beforeStat.mtimeMs + 5000));
+    utimesSync(path, bumped, bumped);
+    const afterStat = statSync(path);
+    expect(afterStat.size).not.toBe(beforeStat.size);
+    expect(afterStat.mtimeMs).toBeGreaterThan(beforeStat.mtimeMs);
     const changed = verify(path);
     expect(runner).toHaveBeenCalledTimes(2);
     expect(changed.sha256).not.toBe(first.sha256);
