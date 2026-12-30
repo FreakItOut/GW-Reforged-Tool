@@ -4239,7 +4239,12 @@ Guard states (`GW Reforged Tool.lnk` / `GW Reforged Tool Portable.lnk` / `Electr
 
 #### Release workflow / publication
 
-Tag `v1.1.1` triggers `.github/workflows/release.yml`, which rebuilds, tests, packages, verifies, generates `latest.json` + `SHA256SUMS.txt`, attests build provenance and publishes the GitHub release. The local RC hashes above may therefore differ from the workflow-built release assets. **Not yet tagged or published** — awaiting the user's OK; current published release remains v1.1.0 (https://github.com/FreakItOut/GW-Reforged-Tool/releases/tag/v1.1.0).
+Tag `v1.1.1` triggers `.github/workflows/release.yml`, which rebuilds, tests, packages, verifies, generates `latest.json` + `SHA256SUMS.txt`, attests build provenance and publishes the GitHub release. The local RC hashes above may therefore differ from the workflow-built release assets. **Not yet tagged or published** - awaiting the user's OK; current published release remains v1.1.0 (https://github.com/FreakItOut/GW-Reforged-Tool/releases/tag/v1.1.0).
+
+**Workflow verification on `0cbc726` (2026-12-30, before publication):**
+- CI: https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52704910978 - **success** after one rerun (Node job 2m15s, Rust job 1m06s incl. 67 tests and Rust audit without ignores). The first attempt failed on the timing-sensitive test `tests/unit/gwtoolboxVerify.test.ts` ("reuses the result while the file is unchanged and re-verifies after it changes": expected `runner` 2 calls, got 1 - the fixture is 512 B in both writes, so the cache relies on mtime granularity); the rerun passed. Pre-existing flaky backend test, not changed by devops.
+- E2E workflow: https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52704942348 - **success**, job 2m30s, `TOTAL 50 passed, 0 failed, 0 skipped in 80.4s`, Start Menu AUMID guard OK (12 `.lnk`), dev-only `Electron.lnk` removed.
+- Release dry-run (`-f tag=v1.1.1 -f dry_run=true`): https://github.com/FreakItOut/GW-Reforged-Tool/actions/runs/52704946344 - **success** (6m51s, 07:40:34Z-07:47:25Z), workflow artifact **`release-1.1.1` (241.939.010 bytes)**, no GitHub release or tag created (`gh release list` and `git ls-remote --tags` still show only v1.0.0 and v1.1.0).
 
 #### Caveats
 
