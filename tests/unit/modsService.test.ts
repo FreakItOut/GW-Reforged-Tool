@@ -72,11 +72,13 @@ function createGitHubMock(releases: Record<string, ReleaseSpec>, options: { fail
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const headers = (init?.headers ?? {}) as Record<string, string>;
     calls.push({ url, method: init?.method ?? 'GET', headers });
-    const repoMatch = /^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/]+)\/releases\/latest$/.exec(url);
+    const repoMatch = /^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/]+)\/releases\/(?:tags\/([^/?]+)|(latest))$/.exec(url);
     if (repoMatch) {
       const repo = repoMatch[1];
+      const requestedTag = repoMatch[2] ? decodeURIComponent(repoMatch[2]) : null;
       if (options.failRepos?.has(repo) || !releases[repo]) return jsonResponse({ message: 'Not Found' }, 404);
       const spec = releases[repo];
+      if (requestedTag !== null && spec.tag !== requestedTag) return jsonResponse({ message: 'Not Found' }, 404);
       return jsonResponse({
         tag_name: spec.tag,
         assets: Object.entries(spec.assets).map(([name, buf]) => ({
@@ -1157,9 +1159,14 @@ describe('modsService â€“ GitHub release install/update (mocked fetch)', ()
 
   it('installs GWToolbox++ (both assets) and DXVK (extracts only x32/d3d9.dll)', async () => {
     const archive = await dxvkArchive();
-    const { h } = await githubHarness(defaultReleases(archive));
+    const { h, mock } = await githubHarness(defaultReleases(archive));
 
     expect(await h.service.action({ modId: 'gwtoolbox', action: 'install' })).toEqual({ ok: true });
+    // Pinned GWToolbox release: the install resolves the exact 8.34_Release tag endpoint, never latest.
+    expect(mock.calls.some((c) => c.url === 'https://api.github.com/repos/gwdevhub/GWToolboxpp/releases/tags/8.34_Release')).toBe(true);
+    expect(mock.calls.some((c) => c.url === 'https://api.github.com/repos/gwdevhub/GWToolboxpp/releases/latest')).toBe(false);
+    const gwtVersion = JSON.parse(readFileSync(join(h.userData, 'tools', 'gwtoolbox', 'version.json'), 'utf8')) as Record<string, unknown>;
+    expect(gwtVersion).toMatchObject({ version: '8.34', tag: '8.34_Release', source: 'github' });
     expect(readFileSync(join(h.userData, 'tools', 'gwtoolbox', 'GWToolbox.exe')).equals(TOOLBOX_EXE)).toBe(true);
     expect(readFileSync(join(h.userData, 'tools', 'gwtoolbox', 'GWToolboxdll.dll')).equals(TOOLBOX_DLL)).toBe(true);
     expect(existsSync(join(h.userData, 'tools', 'gwtoolbox', 'extra.pdb'))).toBe(false);
@@ -1172,6 +1179,86 @@ describe('modsService â€“ GitHub release install/update (mocked fetch)', ()
     expect(existsSync(join(h.userData, 'tools', 'dxvk', 'x64', 'other.txt'))).toBe(false);
     expect(h.progressEvents().filter((p) => p.modId === 'dxvk').map((p) => p.action)).toContain('extract');
     expect(h.tool('dxvk')).toMatchObject({ installed: true, version: '3.2.1' });
+  });
+
+  it('pins GWToolbox++ to 8.34_Release even when upstream latest is broken 8.35 (force/caching)', async () => {
+    const calls: string[] = [];
+    const fetchFn = async (input: string | URL | Request): Promise<Response> => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      calls.push(url);
+      if (url === 'https://api.github.com/repos/gwdevhub/GWToolboxpp/releases/latest') {
+        return jsonResponse({
+          tag_name: '8.35_Release',
+          assets: [
+            { name: 'GWToolbox.exe', browser_download_url: 'https://downloads.test/gwdevhub/GWToolboxpp/GWToolbox-8.35.exe', size: 1 },
+          ],
+        });
+      }
+      if (url === 'https://api.github.com/repos/gwdevhub/GWToolboxpp/releases/tags/8.34_Release') {
+        return jsonResponse({
+          tag_name: '8.34_Release',
+          assets: [
+            { name: 'GWToolbox.exe', browser_download_url: 'https://downloads.test/gwdevhub/GWToolboxpp/GWToolbox.exe', size: TOOLBOX_EXE.length },
+            { name: 'GWToolboxdll.dll', browser_download_url: 'https://downloads.test/gwdevhub/GWToolboxpp/GWToolboxdll.dll', size: TOOLBOX_DLL.length },
+          ],
+        });
+      }
+      if (url === 'https://downloads.test/gwdevhub/GWToolboxpp/GWToolbox.exe') {
+        return new Response(new Uint8Array(TOOLBOX_EXE), { status: 200, headers: { 'Content-Length': String(TOOLBOX_EXE.length) } });
+      }
+      if (url === 'https://downloads.test/gwdevhub/GWToolboxpp/GWToolboxdll.dll') {
+        return new Response(new Uint8Array(TOOLBOX_DLL), { status: 200, headers: { 'Content-Length': String(TOOLBOX_DLL.length) } });
+      }
+      return new Response('not found', { status: 404 });
+    };
+    const h = createHarness({ fetchFn: fetchFn as unknown as typeof fetch });
+
+    // Passive refresh resolves the pinned tag (cached after the first API call).
+    await h.service.refresh();
+    await h.service.refresh();
+    expect(calls.filter((u) => u.includes('/repos/gwdevhub/GWToolboxpp/'))).toEqual([
+      'https://api.github.com/repos/gwdevhub/GWToolboxpp/releases/tags/8.34_Release',
+    ]);
+    expect(h.tool('gwtoolbox').latestVersion).toBe('8.34');
+
+    // Install (force refresh) downloads 8.34 exe + dll and records version.json 8.34 / tag 8.34_Release.
+    expect(await h.service.action({ modId: 'gwtoolbox', action: 'install' })).toEqual({ ok: true });
+    expect(readFileSync(join(h.userData, 'tools', 'gwtoolbox', 'GWToolbox.exe')).equals(TOOLBOX_EXE)).toBe(true);
+    expect(readFileSync(join(h.userData, 'tools', 'gwtoolbox', 'GWToolboxdll.dll')).equals(TOOLBOX_DLL)).toBe(true);
+    const version = JSON.parse(readFileSync(join(h.userData, 'tools', 'gwtoolbox', 'version.json'), 'utf8')) as Record<string, unknown>;
+    expect(version).toMatchObject({ version: '8.34', tag: '8.34_Release', source: 'github' });
+    expect(h.tool('gwtoolbox')).toMatchObject({ installed: true, version: '8.34', latestVersion: '8.34', updateAvailable: false });
+    const gwtLatestCalls = () => calls.filter((u) => u.includes('/repos/gwdevhub/GWToolboxpp/releases/latest'));
+    expect(gwtLatestCalls()).toEqual([]);
+    expect(calls.filter((u) => u.endsWith('/releases/tags/8.34_Release'))).toHaveLength(2);
+
+    // Update forces another pinned-tag lookup (no 8.35 request) and keeps 8.34 files.
+    expect(await h.service.action({ modId: 'gwtoolbox', action: 'update' })).toEqual({ ok: true });
+    expect(calls.filter((u) => u.endsWith('/releases/tags/8.34_Release'))).toHaveLength(3);
+    expect(gwtLatestCalls()).toEqual([]);
+    expect(h.tool('gwtoolbox')).toMatchObject({ version: '8.34', updateAvailable: false });
+  });
+
+  it('fails gracefully when the pinned GWToolbox release tag is missing', async () => {
+    const calls: string[] = [];
+    const fetchFn = async (input: string | URL | Request): Promise<Response> => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      calls.push(url);
+      return new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 });
+    };
+    const h = createHarness({ fetchFn: fetchFn as unknown as typeof fetch });
+    await expect(h.service.refresh()).resolves.toBeDefined();
+    expect(h.tool('gwtoolbox').latestVersion).toBeNull();
+    expect(h.tool('gwtoolbox').installed).toBe(false);
+
+    const result = await h.service.action({ modId: 'gwtoolbox', action: 'install' });
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/Could not resolve the pinned GitHub release 8\.34_Release for GWToolbox\+\+/);
+    expect(h.tool('gwtoolbox').error).toMatch(/Could not resolve the pinned GitHub release/);
+    expect(calls.filter((u) => u.includes('/repos/gwdevhub/GWToolboxpp/releases/latest'))).toEqual([]);
+    expect(calls.some((u) => u.endsWith('/releases/tags/8.34_Release'))).toBe(true);
+    expect(h.progressEvents().map((p) => p.action)).toContain('error');
+    expect(existsSync(join(h.userData, 'tools', 'gwtoolbox.tmp'))).toBe(false);
   });
 
   it('rejects DXVK archives whose x32/d3d9.dll is not a 32-bit PE file', async () => {

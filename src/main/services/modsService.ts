@@ -73,6 +73,17 @@ export interface ToolDefinition {
   notes: string[];
 }
 
+/**
+ * GWToolbox++ is pinned to the last known-good release (v1.1.1 hotfix).
+ * 8.35 replaced its legacy C++ `gwca.dll` with a C API (`GW_*` only), which breaks C++ GWCA
+ * plugins such as WorldCompletion v0.6.1 (their old mangled `?GetMapContext@GW@@...` imports no
+ * longer resolve, so LoadLibraryW fails), and 8.35 also has an open upstream crash-on-exit bug
+ * (gwdevhub/GWToolboxpp#2791). Our launcher additionally starts GWToolbox.exe with `/localdll`
+ * so the managed copy of this pinned release is used instead of the auto-updating Documents copy.
+ * Remove this pin once upstream ships a fixed release and compatible plugins.
+ */
+export const GWTOOLBOX_PINNED_TAG = '8.34_Release';
+
 export const TOOL_DEFINITIONS: Record<ModId, ToolDefinition> = {
   gwtoolbox: {
     id: 'gwtoolbox',
@@ -878,34 +889,47 @@ export class ModsService {
 
   // ── GitHub install / update ──────────────────────────────────────────────
 
+  /** Pinned release tag for tools that must not follow upstream `latest` (null = latest). */
+  private pinnedTagFor(modId: ModId): string | null {
+    return modId === 'gwtoolbox' ? GWTOOLBOX_PINNED_TAG : null;
+  }
+
   private async getLatest(modId: ModId, force: boolean): Promise<LatestRelease | null> {
     const def = TOOL_DEFINITIONS[modId];
     if (!def.repo) return null;
     const cached = this.latestCache.get(modId);
     const nowMs = Date.now();
     if (!force && cached && nowMs - cached.fetchedAt < LATEST_CACHE_TTL_MS) return cached.value;
-    const value = await this.fetchLatestRelease(def.repo);
+    const value = await this.fetchLatestRelease(def.repo, this.pinnedTagFor(modId));
     this.latestCache.set(modId, { value, fetchedAt: Date.now() });
     return value;
   }
 
-  private async fetchLatestRelease(repo: string): Promise<LatestRelease | null> {
+  /**
+   * Resolve a GitHub release: the exact tag endpoint when `pinnedTag` is set (GWToolbox++ 8.34),
+   * otherwise `releases/latest`. Missing/malformed releases resolve to null (never throws).
+   */
+  private async fetchLatestRelease(repo: string, pinnedTag: string | null = null): Promise<LatestRelease | null> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     timer.unref?.();
+    const label = pinnedTag ? `pinned release ${pinnedTag}` : 'latest release';
     try {
-      const res = await this.fetchFn(`https://api.github.com/repos/${repo}/releases/latest`, {
+      const url = pinnedTag
+        ? `https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(pinnedTag)}`
+        : `https://api.github.com/repos/${repo}/releases/latest`;
+      const res = await this.fetchFn(url, {
         method: 'GET',
         headers: { 'User-Agent': 'GW-Reforged-Tool', Accept: 'application/vnd.github+json' },
         signal: controller.signal,
       });
       if (!res.ok) {
-        this.logger?.warn(`GitHub latest release for ${repo} failed (HTTP ${res.status})`);
+        this.logger?.warn(`GitHub ${label} for ${repo} failed (HTTP ${res.status})`);
         return null;
       }
       const json = (await res.json()) as unknown;
       if (!isPlainObject(json) || typeof json.tag_name !== 'string' || json.tag_name.trim().length === 0) {
-        this.logger?.warn(`GitHub latest release for ${repo} has an unexpected shape`);
+        this.logger?.warn(`GitHub ${label} for ${repo} has an unexpected shape`);
         return null;
       }
       const rawAssets = Array.isArray(json.assets) ? json.assets : [];
@@ -922,7 +946,7 @@ export class ModsService {
       const tag = json.tag_name.trim();
       return { tag, version: normalizeVersion(tag), assets };
     } catch (err) {
-      this.logger?.warn(`GitHub latest release for ${repo} failed: ${shortError(err)}`);
+      this.logger?.warn(`GitHub ${label} for ${repo} failed: ${shortError(err)}`);
       return null;
     } finally {
       clearTimeout(timer);
@@ -944,7 +968,10 @@ export class ModsService {
     this.emitProgress(modId, jobId, 'resolve', `Resolving latest ${def.name} release`);
     const latest = await this.getLatest(modId, true);
     if (!latest) {
-      const error = `Could not resolve the latest GitHub release for ${def.name}`;
+      const pinned = this.pinnedTagFor(modId);
+      const error = pinned
+        ? `Could not resolve the pinned GitHub release ${pinned} for ${def.name}`
+        : `Could not resolve the latest GitHub release for ${def.name}`;
       this.actionErrors.set(modId, error);
       this.emitProgress(modId, jobId, 'error', error);
       return { ok: false, error };

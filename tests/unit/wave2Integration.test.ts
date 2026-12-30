@@ -186,7 +186,7 @@ describe('wave 2 integration – launcher ↔ mods (auto-apply + GWToolbox)', ()
     expect(spawnCalls).toHaveLength(2);
     expect(spawnCalls[1]).toMatchObject({
       command: join(userData, 'tools', 'gwtoolbox', 'GWToolbox.exe'),
-      args: ['/pid', '7000'],
+      args: ['/localdll', '/pid', '7000'],
       cwd: join(userData, 'tools', 'gwtoolbox'),
       detached: true,
     });

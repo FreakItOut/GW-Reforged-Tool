@@ -1344,7 +1344,10 @@ export class GameLauncher {
       if (this.disposed || token !== this.launchToken || this.state !== 'running' || this.external) return;
       // Headless injection: without `/pid <Gw.exe pid>` GWToolbox.exe opens its interactive
       // InjectWindow and exits with InjectReply_Cancel if the user closes it without confirming.
-      const toolboxArgs = ['/pid', String(gamePid)];
+      // `/localdll` makes the GWToolbox launcher load the toolbox DLL from its own directory
+      // (our managed, pinned `tools/gwtoolbox/GWToolboxdll.dll`) instead of the self-updatable
+      // copy in `Documents/GWToolboxpp/`; it also skips GWToolbox's own installer/updater.
+      const toolboxArgs = ['/localdll', '/pid', String(gamePid)];
       try {
         const child = this.spawnFn(exePath, toolboxArgs, {
           cwd: dirname(exePath),
@@ -1367,7 +1370,7 @@ export class GameLauncher {
         });
         child.unref?.();
         this.toolboxChild = child;
-        this.logger?.info(`Launched GWToolbox (pid ${child.pid ?? 'unknown'}) /pid ${gamePid}`);
+        this.logger?.info(`Launched GWToolbox (pid ${child.pid ?? 'unknown'}) /localdll /pid ${gamePid}`);
       } catch (err) {
         this.logger?.warn('GWToolbox could not be started', shortError(err));
       }

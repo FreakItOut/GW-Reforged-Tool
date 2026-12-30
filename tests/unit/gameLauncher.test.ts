@@ -614,7 +614,7 @@ describe('GameLauncher – GWToolbox side launch', () => {
     expect(h.spawnCalls).toHaveLength(2);
     expect(h.spawnCalls[1]).toMatchObject({
       command: 'C:\\Tools\\gwtoolbox\\GWToolbox.exe',
-      args: ['/pid', '1000'],
+      args: ['/localdll', '/pid', '1000'],
       options: { cwd: 'C:\\Tools\\gwtoolbox', detached: true, stdio: 'ignore' },
     });
     expect(h.children[1].unrefCalled).toBe(true);
@@ -629,7 +629,7 @@ describe('GameLauncher – GWToolbox side launch', () => {
     await launchOk(h);
     await h.advance(2_500);
     expect(h.spawnCalls).toHaveLength(2);
-    expect(h.spawnCalls[1].args).toEqual(['/pid', '1000']);
+    expect(h.spawnCalls[1].args).toEqual(['/localdll', '/pid', '1000']);
     const toolboxChild = h.children[1];
 
     toolboxChild.emitExit(5);
@@ -662,7 +662,7 @@ describe('GameLauncher – GWToolbox side launch', () => {
     // Only Gw.exe receives the hookless env; the GWToolbox launcher spawn is unchanged.
     expect(enabled.spawnCalls[0].args).toEqual(['-windowed', '-nosound']);
     await enabled.advance(2_500);
-    expect(enabled.spawnCalls[1].args).toEqual(['/pid', '1000']);
+    expect(enabled.spawnCalls[1].args).toEqual(['/localdll', '/pid', '1000']);
     expect(enabled.spawnCalls[1].options.env).toBeUndefined();
 
     const disabled = createHarness({ toolbox: { ...toolbox, enabled: false } });

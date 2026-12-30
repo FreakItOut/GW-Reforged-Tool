@@ -29,8 +29,18 @@ mod win {
 
     pub type Handle = *mut c_void;
 
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    pub struct WinRect {
+        pub left: i32,
+        pub top: i32,
+        pub right: i32,
+        pub bottom: i32,
+    }
+
     #[link(name = "kernel32")]
     extern "system" {
+        pub fn GetCurrentProcessId() -> u32;
         pub fn LoadLibraryW(lpLibFileName: *const u16) -> Handle;
         pub fn GetProcAddress(hModule: Handle, lpProcName: *const u8) -> *const c_void;
         pub fn GetModuleHandleW(lpModuleName: *const u16) -> Handle;
@@ -52,6 +62,19 @@ mod win {
             nSize: usize,
             lpNumberOfBytesWritten: *mut usize,
         ) -> i32;
+    }
+
+    #[link(name = "user32")]
+    extern "system" {
+        pub fn EnumWindows(
+            lpEnumFunc: Option<unsafe extern "system" fn(isize, isize) -> i32>,
+            lParam: isize,
+        ) -> i32;
+        pub fn GetWindowThreadProcessId(hWnd: isize, lpdwProcessId: *mut u32) -> u32;
+        pub fn IsWindow(hWnd: isize) -> i32;
+        pub fn IsWindowVisible(hWnd: isize) -> i32;
+        pub fn GetWindowTextLengthW(hWnd: isize) -> i32;
+        pub fn GetWindowRect(hWnd: isize, lpRect: *mut WinRect) -> i32;
     }
 
     pub unsafe fn free_library(module: Handle) {
@@ -412,40 +435,16 @@ impl GwcaApi {
     }
 }
 
-// ── Raw memory helpers ──────────────────────────────────────────────────────
+// ── Safe memory helpers (no raw game-pointer dereferences anywhere) ─────────
 
 #[inline]
 fn plausible(ptr: *const u8) -> bool {
-    let addr = ptr as usize;
+    plausible_addr(ptr as usize)
+}
+
+#[inline]
+fn plausible_addr(addr: usize) -> bool {
     addr >= 0x10000 && (addr & 3) == 0
-}
-
-unsafe fn ru8(base: *const u8, off: usize) -> u8 {
-    std::ptr::read_unaligned(base.add(off))
-}
-
-unsafe fn ru16(base: *const u8, off: usize) -> u16 {
-    std::ptr::read_unaligned(base.add(off) as *const u16)
-}
-
-unsafe fn ru32(base: *const u8, off: usize) -> u32 {
-    std::ptr::read_unaligned(base.add(off) as *const u32)
-}
-
-unsafe fn rptr(base: *const u8, off: usize) -> *const u8 {
-    ru32(base, off) as usize as *const u8
-}
-
-unsafe fn rwide(base: *const u8, off: usize, count: usize) -> String {
-    let mut buf = Vec::with_capacity(count);
-    for i in 0..count {
-        let ch = ru16(base, off + i * 2);
-        buf.push(ch);
-        if ch == 0 {
-            break;
-        }
-    }
-    read_wide_string(&buf)
 }
 
 /// Decode a bounded narrow (ASCII/UTF-8) byte field, stopping at the first NUL.
@@ -454,10 +453,126 @@ fn decode_bounded_name(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&bytes[..end]).trim().to_string()
 }
 
-/// Read at most `max_bytes` from a narrow field without reading past its declared width.
-unsafe fn rname(base: *const u8, off: usize, max_bytes: usize) -> String {
-    let bytes = std::slice::from_raw_parts(base.add(off), max_bytes);
-    decode_bounded_name(bytes)
+/// Decode an inline UTF-16 field from an already safely-read block (stops at NUL).
+fn wide_units_from_bytes(bytes: &[u8], off: usize, max_units: usize) -> Vec<u16> {
+    let mut out = Vec::with_capacity(max_units.min(64));
+    for i in 0..max_units {
+        match le_u16(bytes, off + i * 2) {
+            Some(0) | None => break,
+            Some(unit) => out.push(unit),
+        }
+    }
+    out
+}
+
+fn wide_string_from_bytes(bytes: &[u8], off: usize, max_units: usize) -> String {
+    read_wide_string(&wide_units_from_bytes(bytes, off, max_units))
+}
+
+#[allow(dead_code)]
+#[inline]
+fn safe_read_u8(addr: usize, off: usize) -> Option<u8> {
+    let raw = safe_read_at(addr, off, 1)?;
+    raw.first().copied()
+}
+
+#[allow(dead_code)]
+#[inline]
+fn safe_read_u16(addr: usize, off: usize) -> Option<u16> {
+    let raw = safe_read_at(addr, off, 2)?;
+    le_u16(&raw, 0)
+}
+
+#[inline]
+fn safe_read_u32(addr: usize, off: usize) -> Option<u32> {
+    let raw = safe_read_at(addr, off, 4)?;
+    le_u32(&raw, 0)
+}
+
+#[allow(dead_code)]
+#[inline]
+fn safe_read_f32(addr: usize, off: usize) -> Option<f32> {
+    safe_read_u32(addr, off).map(f32::from_bits)
+}
+
+#[allow(dead_code)]
+#[inline]
+fn safe_read_ptr(addr: usize, off: usize) -> Option<usize> {
+    safe_read_u32(addr, off).map(|p| p as usize)
+}
+
+/// Read a bounded wide string from a pointer via `ReadProcessMemory`; empty on failure.
+fn safe_wide_string_or_empty(addr: usize, max_chars: usize) -> String {
+    safe_wide_units(addr, max_chars, true)
+        .map(|units| read_wide_string(&units))
+        .unwrap_or_default()
+}
+
+// ── Game-process main-window guard (v1.1.1 exit-crash hotfix) ────────────────
+
+/// Find the largest visible top-level window owned by the current process (Guild Wars main
+/// window). Used only as a `IsWindow`/`GetWindowThreadProcessId` lifetime check: once the game
+/// destroys its windows during exit, the bridge stops calling every GWCA/game-memory export.
+#[cfg(windows)]
+fn find_own_visible_top_window() -> usize {
+    struct Search {
+        best_hwnd: usize,
+        best_area: i64,
+    }
+    unsafe extern "system" fn enum_cb(hwnd: isize, lparam: isize) -> i32 {
+        let search = unsafe { &mut *(lparam as *mut Search) };
+        unsafe {
+            let mut pid = 0u32;
+            win::GetWindowThreadProcessId(hwnd, &mut pid);
+            if pid == win::GetCurrentProcessId() && win::IsWindowVisible(hwnd) != 0 {
+                let mut rect = win::WinRect::default();
+                if win::GetWindowRect(hwnd, &mut rect) != 0 {
+                    let w = (rect.right - rect.left) as i64;
+                    let h = (rect.bottom - rect.top) as i64;
+                    if w > 0 && h > 0 {
+                        // Prefer titled top-level windows (the game window) by largest area.
+                        let titled = win::GetWindowTextLengthW(hwnd) > 0;
+                        let area = w.saturating_mul(h) + if titled { 1_000_000_000 } else { 0 };
+                        if area > search.best_area {
+                            search.best_area = area;
+                            search.best_hwnd = hwnd as usize;
+                        }
+                    }
+                }
+            }
+        }
+        1
+    }
+    let mut search = Search { best_hwnd: 0, best_area: -1 };
+    unsafe {
+        win::EnumWindows(Some(enum_cb), &mut search as *mut Search as isize);
+    }
+    search.best_hwnd
+}
+
+#[cfg(not(windows))]
+fn find_own_visible_top_window() -> usize {
+    0
+}
+
+#[cfg(windows)]
+fn is_window_owned_alive(hwnd: usize) -> bool {
+    if hwnd == 0 {
+        return false;
+    }
+    unsafe {
+        if win::IsWindow(hwnd as isize) == 0 {
+            return false;
+        }
+        let mut pid = 0u32;
+        win::GetWindowThreadProcessId(hwnd as isize, &mut pid);
+        pid == win::GetCurrentProcessId()
+    }
+}
+
+#[cfg(not(windows))]
+fn is_window_owned_alive(_hwnd: usize) -> bool {
+    true
 }
 
 // GWCA `Friend` explicit layout (GWCA / GWToolbox++, MIT):
@@ -596,12 +711,11 @@ fn safe_wide_string(addr: usize, max_chars: usize) -> Option<String> {
     safe_wide_units(addr, max_chars, true).map(|units| read_wide_string(&units))
 }
 
-/// Safe GuildWarsArray header read (`buffer` u32, capacity, size, param); returns (buffer_addr, size).
-fn safe_read_gw_array(header_addr: usize) -> Option<(usize, usize)> {
-    let header = safe_read_bytes(header_addr, 12)?;
-    let buffer = le_u32(&header, 0)? as usize;
-    let capacity = le_u32(&header, 4)?;
-    let size = le_u32(&header, 8)? as usize;
+/// Parse a GuildWarsArray header (`buffer` u32, capacity, size, param) from already-read bytes.
+fn parse_gw_array_header(header: &[u8]) -> Option<(usize, usize)> {
+    let buffer = le_u32(header, 0)? as usize;
+    let capacity = le_u32(header, 4)?;
+    let size = le_u32(header, 8)? as usize;
     if size > capacity as usize || capacity > 0x10000 {
         return None;
     }
@@ -612,6 +726,60 @@ fn safe_read_gw_array(header_addr: usize) -> Option<(usize, usize)> {
         return None;
     }
     Some((buffer, size))
+}
+
+/// GuildWarsArray header located inside an already safely-read struct block.
+fn gw_array_at(block: &[u8], off: usize) -> Option<(usize, usize)> {
+    let header = block.get(off..off.checked_add(12)?)?;
+    parse_gw_array_header(header)
+}
+
+/// Safe GuildWarsArray header read (`buffer` u32, capacity, size, param); returns (buffer_addr, size).
+fn safe_read_gw_array(header_addr: usize) -> Option<(usize, usize)> {
+    let header = safe_read_bytes(header_addr, 12)?;
+    parse_gw_array_header(&header)
+}
+
+/// Read a pointer array whose data starts at `buffer` in one bounded safe read.
+fn safe_read_ptr_array_data(buffer: usize, count: usize, max: usize) -> Option<Vec<usize>> {
+    if count == 0 || buffer == 0 {
+        return Some(Vec::new());
+    }
+    let n = count.min(max);
+    let bytes = safe_read_bytes(buffer, n.checked_mul(4)?)?;
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let p = le_u32(&bytes, i * 4)? as usize;
+        out.push(p);
+    }
+    Some(out)
+}
+
+/// Read a GuildWarsArray's pointer buffer safely from its header address.
+fn safe_read_ptr_array(header_addr: usize, max: usize) -> Option<Vec<usize>> {
+    let (buffer, count) = safe_read_gw_array(header_addr)?;
+    safe_read_ptr_array_data(buffer, count, max)
+}
+
+/// Read a GuildWarsArray's pointer buffer safely from an ahead-read struct block offset.
+#[allow(dead_code)]
+fn safe_read_ptr_array_at(block: &[u8], off: usize, max: usize) -> Option<Vec<usize>> {
+    let (buffer, count) = gw_array_at(block, off)?;
+    safe_read_ptr_array_data(buffer, count, max)
+}
+
+/// Read a u32 array's buffer safely in one bounded block read.
+fn safe_read_u32_array_data(buffer: usize, count: usize, max: usize) -> Option<Vec<u32>> {
+    if count == 0 || buffer == 0 {
+        return Some(Vec::new());
+    }
+    let n = count.min(max);
+    let bytes = safe_read_bytes(buffer, n.checked_mul(4)?)?;
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        out.push(le_u32(&bytes, i * 4)?);
+    }
+    Some(out)
 }
 
 /// Shared text hygiene for chat text and agent/item names: drops C0/C1 control chars (incl. NEL
@@ -905,6 +1073,13 @@ fn le_f32(bytes: &[u8], off: usize) -> Option<f32> {
 
 // ── Agent header block parser (v1.2.6) ──────────────────────────────────────────────────────
 
+/// GameContext block: world ptr @0x2C, guild ptr @0x3C, character ptr @0x44.
+const GC_BLOCK_BYTES: usize = 0x48;
+/// GameWorld block covering every inline field/array header the collectors read (0x00..0x850+4).
+const WORLD_BLOCK_BYTES: usize = 0x858;
+/// CharContext block covering uuid @0x64, name @0x74, map/district/language up to 0x234 and the
+/// player e-mail at 0x3D0 (64 UTF-16 units → ends at 0x450).
+const CHARACTER_BLOCK_BYTES: usize = 0x450;
 /// Fixed agent header block read once per candidate agent (`[0x00..0x1C0)` covers id, type,
 /// position and every living-agent field used by the collector).
 const AGENT_HEADER_BYTES: usize = 0x1C0;
@@ -965,39 +1140,8 @@ fn parse_agent_header(bytes: &[u8]) -> Option<AgentHeader> {
     Some(AgentHeader { id, agent_type, x, y, living })
 }
 
-/// Validated GuildWarsArray header (`buffer` u32, capacity, size, param). Returns (buffer_ptr, count).
-unsafe fn read_gw_array(header: *const u8) -> Option<(*const u8, usize)> {
-    if !plausible(header) {
-        return None;
-    }
-    let buffer = ru32(header, 0) as usize as *const u8;
-    let capacity = ru32(header, 4);
-    let size = ru32(header, 8);
-    if size > capacity || capacity > 0x10000 {
-        return None;
-    }
-    if size == 0 || buffer.is_null() {
-        return Some((std::ptr::null(), 0));
-    }
-    if !plausible(buffer) {
-        return None;
-    }
-    Some((buffer, size as usize))
-}
-
-unsafe fn read_ptr_array(header: *const u8, max: usize) -> Option<Vec<*const u8>> {
-    let (buffer, count) = read_gw_array(header)?;
-    if count == 0 {
-        return Some(Vec::new());
-    }
-    let n = count.min(max);
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let p = ru32(buffer, i * 4) as usize as *const u8;
-        out.push(p);
-    }
-    Some(out)
-}
+// Legacy raw pointer-array helpers were removed in v1.1.1: every game-memory access goes through
+// `safe_read_bytes` (ReadProcessMemory) and the `safe_read_ptr_array*` helpers above.
 
 /// Format the 16-byte GWCA Uuid (read as four little-endian u32 words) like .NET Guid/Uuid:
 /// timeLow(8) - timeMid(4) - timeHigh(4) - clockHi/clockLo(4) - node(12), lowercase hex.
@@ -1194,6 +1338,44 @@ impl EventBaselines {
     }
 }
 
+/// Main-window lifetime state for the exit guard (pure, unit-testable).
+#[derive(Debug, Default)]
+struct WindowLifecycle {
+    /// Cached Guild Wars main-window handle (current process); 0 = not located yet.
+    hwnd: usize,
+    /// True once a visible top-level game window was observed in this process.
+    ever_seen: bool,
+    /// Set permanently when the previously observed game window disappears (game exiting).
+    lost: bool,
+}
+
+impl WindowLifecycle {
+    /// Feed the result of the OS checks (`cached_alive` for the cached hwnd, `newly_found` from a
+    /// fresh enumeration). Once a game window was seen and is now gone, returns false forever.
+    fn update(&mut self, cached_alive: bool, newly_found: usize) -> bool {
+        if self.lost {
+            return false;
+        }
+        if self.hwnd != 0 && cached_alive {
+            self.ever_seen = true;
+            return true;
+        }
+        if newly_found != 0 {
+            self.hwnd = newly_found;
+            self.ever_seen = true;
+            return true;
+        }
+        if self.hwnd != 0 || self.ever_seen {
+            self.hwnd = 0;
+            self.lost = true;
+            return false;
+        }
+        // No window located yet (very early startup or non-Windows): allow collection; safe
+        // reads still protect every memory access and repeated failures skip deep polling.
+        true
+    }
+}
+
 pub struct GwcaCollector {
     api: GwcaApi,
     prev: EventBaselines,
@@ -1202,7 +1384,15 @@ pub struct GwcaCollector {
     fast_cycles: u64,
     /// True only when our own `GW_DisableHooks()` call succeeded (GWToolbox coexistence).
     hooks_disabled: bool,
+    /// Game main-window lifetime guard (stops all GWCA calls once the window disappears).
+    window: WindowLifecycle,
+    /// Consecutive cycles in which safe reads of the game context/world failed.
+    read_fail_cycles: u32,
 }
+
+/// After this many consecutive safe-read failures the collector stops touching deep game state
+/// for the cycle (no GWCA memory-reading exports) until safe context reads succeed again.
+const MAX_CONSECUTIVE_READ_FAILURES: u32 = 5;
 
 impl GwcaCollector {
     pub fn new(api: GwcaApi, hooks_disabled: bool) -> Self {
@@ -1213,7 +1403,52 @@ impl GwcaCollector {
             chat_text_cache: ChatSlotTextCache::default(),
             fast_cycles: 0,
             hooks_disabled,
+            window: WindowLifecycle::default(),
+            read_fail_cycles: 0,
         }
+    }
+
+    /// True while the game is still running normally. Once the game's visible top-level window
+    /// has been observed and later disappears (Guild Wars destroys its windows early during exit),
+    /// this returns false forever and the collector stops calling GWCA exports — those exports
+    /// dereference game structures that are already being torn down and caused access violations
+    /// at game exit (refbridge.dll / refbridge_gwca.dll faults).
+    fn process_window_alive(&mut self) -> bool {
+        if self.window.lost {
+            return false;
+        }
+        let hwnd = self.window.hwnd;
+        if hwnd != 0 && is_window_owned_alive(hwnd) {
+            return self.window.update(true, 0);
+        }
+        let found = find_own_visible_top_window();
+        self.window.update(false, found)
+    }
+
+    /// Safe read of the GameContext block + world/character pointers. Never raw-dereferences.
+    fn read_context_pointers(&mut self, gc: *const u8) -> Option<(usize, usize, usize, Vec<u8>, Vec<u8>)> {
+        let gc_addr = gc as usize;
+        if !plausible_addr(gc_addr) {
+            return None;
+        }
+        let gc_block = safe_read_bytes(gc_addr, GC_BLOCK_BYTES)?;
+        let world = le_u32(&gc_block, 0x2C)? as usize;
+        let character = le_u32(&gc_block, 0x44)? as usize;
+        if !plausible_addr(world) || !plausible_addr(character) {
+            return None;
+        }
+        let world_block = safe_read_bytes(world, WORLD_BLOCK_BYTES)?;
+        let character_block = safe_read_bytes(character, CHARACTER_BLOCK_BYTES)?;
+        Some((gc_addr, world, character, world_block, character_block))
+    }
+
+    fn note_read_success(&mut self) {
+        self.read_fail_cycles = 0;
+    }
+
+    fn note_read_failure(&mut self) -> bool {
+        self.read_fail_cycles = self.read_fail_cycles.saturating_add(1);
+        self.read_fail_cycles >= MAX_CONSECUTIVE_READ_FAILURES
     }
 
     #[allow(dead_code)]
@@ -1346,16 +1581,33 @@ impl GwcaCollector {
     }
 
     unsafe fn collect_fast_inner(&mut self, state: &mut BridgeState, now_iso: &str) {
+        // Exit guard: once the game window is gone, stop touching any GWCA/game-memory export.
+        if !self.process_window_alive() {
+            self.mark_out_of_game(state);
+            return;
+        }
         let Some(gc) = self.game_context() else {
+            self.note_read_failure();
             self.mark_out_of_game(state);
             return;
         };
-        let world = rptr(gc, 0x2C);
-        let character = rptr(gc, 0x44);
+        // Validate GameContext -> world/character pointers and read world + character blocks via
+        // ReadProcessMemory BEFORE any GWCA export that dereferences game memory.
+        let Some((_gc_addr, _world, _character, world_block, character_block)) = self.read_context_pointers(gc) else {
+            self.note_read_failure();
+            self.mark_out_of_game(state);
+            return;
+        };
+        // Re-check the game window after the safe block reads (it may have been destroyed while
+        // we were reading); only then call GWCA exports that dereference game memory.
+        if !self.process_window_alive() {
+            self.mark_out_of_game(state);
+            return;
+        }
         let player_agent_id = self.player_agent_id();
         // One bounded block read of the player agent header instead of ~15 individual reads;
         // the candidate agent pointer is never raw-dereferenced.
-        let player_agent = if player_agent_id != 0 && plausible(world) && plausible(character) {
+        let player_agent = if player_agent_id != 0 {
             let p = (self.api.get_agent_by_id)(player_agent_id);
             if plausible(p) {
                 safe_read_bytes(p as usize, AGENT_HEADER_BYTES)
@@ -1375,9 +1627,10 @@ impl GwcaCollector {
             self.mark_out_of_game(state);
             return;
         };
+        self.note_read_success();
         let _ = apply_collector_presence(state, CollectorPresence::InGame);
 
-        let map_id = ru32(character, 0x198);
+        let map_id = le_u32(&character_block, 0x198).unwrap_or(0);
         let inst_type = (self.api.map_get_instance_type)();
         if let Some(prev) = self.prev.map_id {
             if prev != map_id {
@@ -1406,10 +1659,12 @@ impl GwcaCollector {
         let player_pos = (agent_header.x, agent_header.y);
         let mut player_primary = 0u32;
         let mut player_secondary = 0u32;
-        let tags = le_u32(&agent_buf, 0x108).map(|p| p as usize as *const u8).unwrap_or(std::ptr::null());
-        if plausible(tags) {
-            player_primary = ru8(tags, 2) as u32;
-            player_secondary = ru8(tags, 3) as u32;
+        let tags_addr = le_u32(&agent_buf, 0x108).map(|p| p as usize).unwrap_or(0);
+        if plausible_addr(tags_addr) {
+            if let Some(tags) = safe_read_bytes(tags_addr, 4) {
+                player_primary = tags.get(2).copied().unwrap_or(0) as u32;
+                player_secondary = tags.get(3).copied().unwrap_or(0) as u32;
+            }
         }
         if player_primary == 0 && player_secondary == 0 {
             player_primary = agent_living.primary as u32;
@@ -1417,22 +1672,22 @@ impl GwcaCollector {
         }
         let player_alive = (type_map & 0x08) == 0 && hp_pct > 0.0;
 
-        let level = ru32(world, 0x788);
+        let level = le_u32(&world_block, 0x788).unwrap_or(0);
         state.player_state = Some(PlayerState {
-            current_experience: ru32(world, 0x740),
+            current_experience: le_u32(&world_block, 0x740).unwrap_or(0),
             level,
-            current_luxon: ru32(world, 0x758),
-            current_kurzick: ru32(world, 0x748),
-            current_imperial: ru32(world, 0x768),
-            current_balthazar: ru32(world, 0x798),
-            max_luxon: ru32(world, 0x7BC),
-            max_kurzick: ru32(world, 0x7B8),
-            max_imperial: ru32(world, 0x7C4),
-            max_balthazar: ru32(world, 0x7C0),
-            total_luxon: ru32(world, 0x760),
-            total_kurzick: ru32(world, 0x750),
-            total_imperial: ru32(world, 0x770),
-            total_balthazar: ru32(world, 0x7A0),
+            current_luxon: le_u32(&world_block, 0x758).unwrap_or(0),
+            current_kurzick: le_u32(&world_block, 0x748).unwrap_or(0),
+            current_imperial: le_u32(&world_block, 0x768).unwrap_or(0),
+            current_balthazar: le_u32(&world_block, 0x798).unwrap_or(0),
+            max_luxon: le_u32(&world_block, 0x7BC).unwrap_or(0),
+            max_kurzick: le_u32(&world_block, 0x7B8).unwrap_or(0),
+            max_imperial: le_u32(&world_block, 0x7C4).unwrap_or(0),
+            max_balthazar: le_u32(&world_block, 0x7C0).unwrap_or(0),
+            total_luxon: le_u32(&world_block, 0x760).unwrap_or(0),
+            total_kurzick: le_u32(&world_block, 0x750).unwrap_or(0),
+            total_imperial: le_u32(&world_block, 0x770).unwrap_or(0),
+            total_balthazar: le_u32(&world_block, 0x7A0).unwrap_or(0),
             current_hp: hp,
             max_hp,
             current_energy: energy,
@@ -1476,27 +1731,37 @@ impl GwcaCollector {
         let mut next_skillbar: Option<Skillbar> = None;
         let sb_ptr = (self.api.get_player_skillbar)();
         if plausible(sb_ptr) {
-            let sb_agent = ru32(sb_ptr, 0x0);
-            if sb_agent == player_agent_id || sb_agent == 0 {
-                let mut slots = Vec::with_capacity(8);
-                for i in 0..8u32 {
-                    let skill_off = 0x04 + (i as usize) * 0x14;
-                    let skill_id = ru32(sb_ptr, skill_off + 0x0C);
-                    let recharge = if skill_id == 0 {
-                        None
-                    } else if let Some(f) = self.api.skillbar_skill_recharge {
-                        let raw = f(sb_ptr.add(skill_off));
-                        if raw == u32::MAX { None } else { Some(raw) }
-                    } else {
-                        None
-                    };
-                    slots.push(SkillSlot {
-                        slot: i + 1,
-                        skill_id,
-                        recharge_remaining_ms: recharge,
-                    });
+            let sb_addr = sb_ptr as usize;
+            // One bounded safe read of the whole 8-slot skillbar struct; never raw-deref.
+            if let Some(sb_block) = safe_read_bytes(sb_addr, 0x04 + 8 * 0x14) {
+                let sb_agent = le_u32(&sb_block, 0x0).unwrap_or(0);
+                if sb_agent == player_agent_id || sb_agent == 0 {
+                    let mut slots = Vec::with_capacity(8);
+                    for i in 0..8usize {
+                        let skill_off = 0x04 + i * 0x14;
+                        let skill_id = le_u32(&sb_block, skill_off + 0x0C).unwrap_or(0);
+                        let recharge = if skill_id == 0 {
+                            None
+                        } else if let Some(f) = self.api.skillbar_skill_recharge {
+                            // GWCA export reads game memory: only call while the game window and
+                            // context are still alive (validated above this cycle).
+                            if self.process_window_alive() {
+                                let raw = f((sb_addr + skill_off) as *const u8);
+                                if raw == u32::MAX { None } else { Some(raw) }
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        };
+                        slots.push(SkillSlot {
+                            slot: (i + 1) as u32,
+                            skill_id,
+                            recharge_remaining_ms: recharge,
+                        });
+                    }
+                    next_skillbar = Some(Skillbar { slots, updated_at: now_iso.to_string() });
                 }
-                next_skillbar = Some(Skillbar { slots, updated_at: now_iso.to_string() });
             }
         }
         state.skillbar = next_skillbar;
@@ -1520,6 +1785,11 @@ impl GwcaCollector {
             state.raw_entities.clear();
             state.entities_updated_at = None;
         }
+        // Stop the cycle if the game window disappeared during entity collection (exit).
+        if !self.process_window_alive() {
+            self.mark_out_of_game(state);
+            return;
+        }
         // Direct ChatBuffer poll every second fast cycle (~600 ms); dedupe/diff per ring slot.
         if self.fast_cycles % 2 == 0 {
             self.collect_chat(state);
@@ -1533,6 +1803,9 @@ impl GwcaCollector {
     }
 
     unsafe fn collect_chat(&mut self, state: &mut BridgeState) {
+        if !self.process_window_alive() {
+            return;
+        }
         let entries = self.read_chat_ring();
         let fresh = self.chat_tracker.diff(entries);
         for entry in fresh {
@@ -1666,7 +1939,7 @@ impl GwcaCollector {
     /// out-of-range / non-finite / unsupported agents are skipped before any name or effect call.
     /// `entity_limit` is intentionally NOT applied here so `totalCount` stays the count in range.
     unsafe fn collect_entities(
-        &self,
+        &mut self,
         player_agent_id: u32,
         player_pos: (f32, f32),
         entity_range: u32,
@@ -1676,18 +1949,29 @@ impl GwcaCollector {
         if !plausible(array_header) {
             return None;
         }
-        let (buffer, count) = read_gw_array(array_header)?;
-        if count == 0 || buffer.is_null() {
+        // Agent pointers are read through ReadProcessMemory (never raw-dereferenced).
+        let (buffer, count) = safe_read_gw_array(array_header as usize)?;
+        if count == 0 || buffer == 0 {
             return Some(Vec::new());
         }
-        let mut out = Vec::with_capacity(count.min(128));
-        for i in 0..count.min(512) {
-            let agent = ru32(buffer, i * 4) as usize as *const u8;
-            if !plausible(agent) {
+        let n = count.min(512);
+        let Some(ptr_bytes) = safe_read_bytes(buffer, n * 4) else {
+            return None;
+        };
+        let mut out = Vec::with_capacity(n.min(128));
+        for i in 0..n {
+            // Stop mid-cycle if the game window disappears (exit): no more GWCA export calls.
+            if !self.process_window_alive() {
+                break;
+            }
+            let Some(agent_addr) = le_u32(&ptr_bytes, i * 4).map(|p| p as usize) else {
+                continue;
+            };
+            if !plausible_addr(agent_addr) {
                 continue;
             }
             // Core fields (id/type/x/y) plus living fields in ONE bounded block read.
-            let Some(header_bytes) = safe_read_bytes(agent as usize, AGENT_HEADER_BYTES) else {
+            let Some(header_bytes) = safe_read_bytes(agent_addr, AGENT_HEADER_BYTES) else {
                 continue;
             };
             let Some(header) = parse_agent_header(&header_bytes) else {
@@ -1709,7 +1993,10 @@ impl GwcaCollector {
             }
             let agent_id = header.id;
             let agent_type = header.agent_type;
-            let agent_name = self.agent_name(agent, agent_id);
+            if !self.process_window_alive() {
+                break;
+            }
+            let agent_name = self.agent_name(agent_addr as *const u8, agent_id);
             let entity = match agent_type {
                 0x400 => BridgeEntity {
                     id: agent_id,
@@ -1778,6 +2065,9 @@ impl GwcaCollector {
                             None
                         }
                     });
+                    if !self.process_window_alive() {
+                        break;
+                    }
                     let effects = self.collect_agent_effects(agent_id);
                     BridgeEntity {
                         id: agent_id,
@@ -1799,10 +2089,16 @@ impl GwcaCollector {
             };
             out.push(entity);
         }
+        if self.window.lost {
+            return None;
+        }
         Some(out)
     }
 
-    unsafe fn collect_agent_effects(&self, agent_id: u32) -> Vec<EntityEffect> {
+    unsafe fn collect_agent_effects(&mut self, agent_id: u32) -> Vec<EntityEffect> {
+        if !self.process_window_alive() {
+            return Vec::new();
+        }
         let Some(f) = self.api.effects_agent_effects_array else {
             return Vec::new();
         };
@@ -1848,8 +2144,12 @@ impl GwcaCollector {
                         let duration = le_f32(&raw, 0x10);
                         let remaining_ms = match (self.api.effect_get_time_remaining, duration) {
                             (Some(export), Some(d)) if d.is_finite() && d > 0.0 => {
-                                let raw_remaining = export(base as *const u8);
-                                map_effect_remaining_ms(true, Some(raw_remaining), Some(d))
+                                if self.process_window_alive() {
+                                    let raw_remaining = export(base as *const u8);
+                                    map_effect_remaining_ms(true, Some(raw_remaining), Some(d))
+                                } else {
+                                    None
+                                }
                             }
                             _ => None,
                         };
@@ -1874,16 +2174,19 @@ impl GwcaCollector {
     }
 
     /// Account-wide data that stays valid at the character-select screen: login name/email (when
-    /// CharContext is readable) and the roster from `GW_GetAvailableChars` regardless of the live
-    /// player-agent/in-game gate. When a source is temporarily implausible, the last known value
-    /// is kept rather than serving a spurious 503; a readable empty roster overwrites to empty.
-    unsafe fn collect_account_scope(&self, state: &mut BridgeState, character: *const u8) {
-        if plausible(character) {
-            let character_name = rwide(character, 0x74, 20);
-            let email = rwide(character, 0x3D0, 64);
+    /// the safely-read CharContext block is available) and the roster from `GW_GetAvailableChars`
+    /// regardless of the live player-agent/in-game gate. Every read goes through safe_read_bytes;
+    /// no GWCA export is called once the game window is gone.
+    unsafe fn collect_account_scope(&mut self, state: &mut BridgeState, character_block: Option<&[u8]>) {
+        if let Some(cb) = character_block {
+            let character_name = wide_string_from_bytes(cb, 0x74, 20);
+            let email = wide_string_from_bytes(cb, 0x3D0, 64);
             if !character_name.is_empty() || !email.is_empty() {
                 state.login = Some(Login { email, character_name });
             }
+        }
+        if !self.process_window_alive() {
+            return;
         }
 
         // character select from GW_GetAvailableChars() (GuildWarsArray<CharacterInformation>*).
@@ -1891,20 +2194,28 @@ impl GwcaCollector {
         if !plausible(chars_ptr) {
             return;
         }
-        let Some((buffer, count)) = read_gw_array(chars_ptr) else {
+        let Some((buffer, count)) = safe_read_gw_array(chars_ptr as usize) else {
             return;
         };
         let mut characters: Vec<Character> = Vec::new();
-        if !buffer.is_null() {
+        if buffer != 0 {
             for i in 0..count.min(24) {
-                let base = buffer.add(i * 0x84);
+                if !self.process_window_alive() {
+                    break;
+                }
+                let Some(base) = buffer.checked_add(i * 0x84) else {
+                    continue;
+                };
+                // One bounded safe read per CharacterInformation record (fields up to 0x60).
+                let Some(block) = safe_read_bytes(base, 0x60) else {
+                    continue;
+                };
                 let mut raw_uuid = [0u32; 4];
                 for (j, slot) in raw_uuid.iter_mut().enumerate() {
-                    *slot = ru32(base, 0x08 + j * 4);
+                    *slot = le_u32(&block, 0x08 + j * 4).unwrap_or(0);
                 }
-                let name = rwide(base, 0x18, 20);
-                let props_base = base.add(0x40);
-                let props = |idx: usize| ru32(props_base, idx * 4);
+                let name = wide_string_from_bytes(&block, 0x18, 20);
+                let props = |idx: usize| le_u32(&block, 0x40 + idx * 4).unwrap_or(0);
                 let primary = (props(2) >> 20) & 0xF;
                 let secondary = (props(7) >> 10) & 0xF;
                 let level = (props(7) >> 4) & 0x3F;
@@ -1925,9 +2236,9 @@ impl GwcaCollector {
         }
         let current = if !characters.is_empty() {
             let mut current_uuid_raw = [0u32; 4];
-            if plausible(character) {
+            if let Some(cb) = character_block {
                 for (j, slot) in current_uuid_raw.iter_mut().enumerate() {
-                    *slot = ru32(character, 0x64 + j * 4);
+                    *slot = le_u32(cb, 0x64 + j * 4).unwrap_or(0);
                 }
             }
             let current_uuid = format_uuid(&current_uuid_raw);
@@ -1944,21 +2255,39 @@ impl GwcaCollector {
     }
 
     unsafe fn collect_heavy_inner(&mut self, state: &mut BridgeState) {
-        let Some(gc) = self.game_context() else {
-            // No GameContext (e.g. character select/loading): still refresh the account roster
-            // independently of the in-game gate, then clear only per-character data.
-            self.collect_account_scope(state, std::ptr::null());
+        if !self.process_window_alive() {
+            self.mark_out_of_game(state);
+            return;
+        }
+        let gc_opt = self.game_context();
+        let context = gc_opt.and_then(|gc| self.read_context_pointers(gc).map(|t| (gc, t)));
+        let Some((gc, (_gc_addr, _world, _character, world_block, character_block))) = context else {
+            // No readable GameContext (e.g. character select/loading): still refresh the account
+            // roster independently of the in-game gate, then clear only per-character data.
+            self.note_read_failure();
+            // CharContext may still be readable for login name/e-mail even when the world block
+            // is unavailable; read only that block via safe reads.
+            let character_block = gc_opt
+                .and_then(|gc| safe_read_bytes(gc as usize, GC_BLOCK_BYTES))
+                .and_then(|b| le_u32(&b, 0x44).map(|p| p as usize))
+                .filter(|addr| plausible_addr(*addr))
+                .and_then(|addr| safe_read_bytes(addr, CHARACTER_BLOCK_BYTES));
+            self.collect_account_scope(state, character_block.as_deref());
             self.mark_out_of_game(state);
             return;
         };
-        let world = rptr(gc, 0x2C);
-        let character = rptr(gc, 0x44);
+        if !self.process_window_alive() {
+            self.mark_out_of_game(state);
+            return;
+        }
+        let gc_block = safe_read_bytes(gc as usize, GC_BLOCK_BYTES).unwrap_or_default();
         let player_agent_id = self.player_agent_id();
         // Always update login + roster before checking for a live player agent.
-        self.collect_account_scope(state, character);
-        let in_game_agent = if player_agent_id != 0 && plausible(world) && plausible(character) {
+        self.collect_account_scope(state, Some(&character_block));
+        let in_game_agent = if player_agent_id != 0 {
             let p = (self.api.get_agent_by_id)(player_agent_id);
-            plausible(p) && ru32(p, 0x9C) == 0xDB
+            // Validate the returned agent pointer via ReadProcessMemory (never raw-deref).
+            plausible(p) && safe_read_u32(p as usize, 0x9C) == Some(0xDB)
         } else {
             false
         };
@@ -1966,67 +2295,82 @@ impl GwcaCollector {
             self.mark_out_of_game(state);
             return;
         }
+        self.note_read_success();
         let _ = apply_collector_presence(state, CollectorPresence::InGame);
 
-        // info
-        let account_info = rptr(world, 0x0);
-        state.info = if plausible(account_info) {
-            let account_name_ptr = rptr(account_info, 0x0);
-            let account_name = if plausible(account_name_ptr) {
-                rwide(account_name_ptr, 0, 64)
-            } else {
-                String::new()
-            };
-            let mut raw_uuid = [0u32; 4];
-            for (j, slot) in raw_uuid.iter_mut().enumerate() {
-                *slot = ru32(character, 0x64 + j * 4);
-            }
-            let character_name = rwide(character, 0x74, 20);
-            let email = rwide(character, 0x3D0, 64);
-            Some(PlayerInfo {
-                uuid: format_uuid(&raw_uuid),
-                email,
-                character_name,
-                account_name,
-                wins: ru32(account_info, 0x4),
-                losses: ru32(account_info, 0x8),
-                rating: ru32(account_info, 0xC),
-                qualifier_points: ru32(account_info, 0x10),
-                rank: ru32(account_info, 0x14),
-                tournament_reward_points: ru32(account_info, 0x18),
+        // info: account info pointer @world+0x00, fixed 0x1C block read safely.
+        let account_info = le_u32(&world_block, 0x0).map(|p| p as usize).unwrap_or(0);
+        state.info = if plausible_addr(account_info) {
+            safe_read_bytes(account_info, 0x1C).map(|acct| {
+                let account_name_ptr = le_u32(&acct, 0x0).map(|p| p as usize).unwrap_or(0);
+                let account_name = if plausible_addr(account_name_ptr) {
+                    safe_wide_string_or_empty(account_name_ptr, 64)
+                } else {
+                    String::new()
+                };
+                let mut raw_uuid = [0u32; 4];
+                for (j, slot) in raw_uuid.iter_mut().enumerate() {
+                    *slot = le_u32(&character_block, 0x64 + j * 4).unwrap_or(0);
+                }
+                let character_name = wide_string_from_bytes(&character_block, 0x74, 20);
+                let email = wide_string_from_bytes(&character_block, 0x3D0, 64);
+                PlayerInfo {
+                    uuid: format_uuid(&raw_uuid),
+                    email,
+                    character_name,
+                    account_name,
+                    wins: le_u32(&acct, 0x4).unwrap_or(0),
+                    losses: le_u32(&acct, 0x8).unwrap_or(0),
+                    rating: le_u32(&acct, 0xC).unwrap_or(0),
+                    qualifier_points: le_u32(&acct, 0x10).unwrap_or(0),
+                    rank: le_u32(&acct, 0x14).unwrap_or(0),
+                    tournament_reward_points: le_u32(&acct, 0x18).unwrap_or(0),
+                }
             })
         } else {
             None
         };
 
-        // instance info (always overwrite)
-        let inst_type = (self.api.map_get_instance_type)();
-        let server_region = (self.api.map_get_region)();
+        // instance info (always overwrite). GWCA exports read game memory: only call while the
+        // game window is still alive (checked at entry and before these export calls).
+        let exports_ok = self.process_window_alive();
+        let inst_type = if exports_ok { (self.api.map_get_instance_type)() } else { 0 };
+        let server_region = if exports_ok { (self.api.map_get_region)() } else { -1 };
         let language = {
-            let raw = ru32(character, 0x230) as i32;
+            let raw = le_u32(&character_block, 0x230).unwrap_or(0) as i32;
             if raw == 0 || language_name(raw) != "Unknown" {
                 raw
-            } else {
+            } else if exports_ok {
                 (self.api.map_get_language)()
+            } else {
+                raw
             }
         };
         let mut campaign = 0xFFFF_FFFFu32;
         let mut continent = 0xFFFF_FFFFu32;
         let mut region = 0xFFFF_FFFFu32;
-        if let Some(f) = self.api.map_get_map_info {
-            let info_ptr = f(0);
-            if plausible(info_ptr) {
-                campaign = ru32(info_ptr, 0x0);
-                continent = ru32(info_ptr, 0x4);
-                region = ru32(info_ptr, 0x8);
+        if exports_ok {
+            if let Some(f) = self.api.map_get_map_info {
+                let info_ptr = f(0);
+                if plausible(info_ptr) {
+                    if let Some(info_bytes) = safe_read_bytes(info_ptr as usize, 0x0C) {
+                        campaign = le_u32(&info_bytes, 0x0).unwrap_or(0xFFFF_FFFF);
+                        continent = le_u32(&info_bytes, 0x4).unwrap_or(0xFFFF_FFFF);
+                        region = le_u32(&info_bytes, 0x8).unwrap_or(0xFFFF_FFFF);
+                    }
+                }
             }
         }
-        let hard_mode = self.api.party_is_hard_mode.map(|f| f()).unwrap_or(false);
+        let hard_mode = if exports_ok {
+            self.api.party_is_hard_mode.map(|f| f()).unwrap_or(false)
+        } else {
+            false
+        };
         state.instance = Some(InstanceInfo {
-            map_id: ru32(character, 0x198),
-            district_number: ru32(character, 0x22C),
-            foes_killed: ru32(world, 0x84C),
-            foes_to_kill: ru32(world, 0x850),
+            map_id: le_u32(&character_block, 0x198).unwrap_or(0),
+            district_number: le_u32(&character_block, 0x22C).unwrap_or(0),
+            foes_killed: le_u32(&world_block, 0x84C).unwrap_or(0),
+            foes_to_kill: le_u32(&world_block, 0x850).unwrap_or(0),
             instance_type: instance_type_name(inst_type).into(),
             district_region: server_region_name(server_region).into(),
             language: language_name(language).into(),
@@ -2038,124 +2382,134 @@ impl GwcaCollector {
 
         // title (optional) — clear when the export is absent or no title is active.
         state.title = None;
-        if let (Some(get_title), Some(get_title_id)) = (self.api.player_get_active_title, self.api.player_get_active_title_id) {
-            let title_ptr = get_title();
-            if plausible(title_ptr) {
-                let props = ru32(title_ptr, 0x0);
-                let points = ru32(title_ptr, 0x4);
-                let tier_idx = ru32(title_ptr, 0x8);
-                let points_cur = ru32(title_ptr, 0xC);
-                let points_next = ru32(title_ptr, 0x18);
-                let max_tier_idx = ru32(title_ptr, 0x20);
-                state.title = Some(TitleInfo {
-                    id: get_title_id(),
-                    title_name: None,
-                    is_percentage: (props & 1) != 0,
-                    current_points: points,
-                    points_for_current_rank: points_cur,
-                    points_for_next_rank: points_next,
-                    tier_number: tier_idx,
-                    max_tier_number: max_tier_idx,
-                });
+        if exports_ok {
+            if let (Some(get_title), Some(get_title_id)) = (self.api.player_get_active_title, self.api.player_get_active_title_id) {
+                let title_ptr = get_title();
+                if plausible(title_ptr) {
+                    if let Some(block) = safe_read_bytes(title_ptr as usize, 0x24) {
+                        state.title = Some(TitleInfo {
+                            id: get_title_id(),
+                            title_name: None,
+                            is_percentage: (le_u32(&block, 0x0).unwrap_or(0) & 1) != 0,
+                            current_points: le_u32(&block, 0x4).unwrap_or(0),
+                            points_for_current_rank: le_u32(&block, 0xC).unwrap_or(0),
+                            points_for_next_rank: le_u32(&block, 0x18).unwrap_or(0),
+                            tier_number: le_u32(&block, 0x8).unwrap_or(0),
+                            max_tier_number: le_u32(&block, 0x20).unwrap_or(0),
+                        });
+                    }
+                }
             }
         }
 
         // build context + build (clear if no profession state for the current player agent).
-        let profession = self.find_profession_state(world, player_agent_id);
+        let profession = self.find_profession_state(&world_block, player_agent_id);
         if let Some((primary, secondary, unlocked_professions)) = profession {
-            let unlocked_skills = read_gw_array(world.add(0x710))
-                .and_then(|(buf, count)| {
-                    if buf.is_null() {
-                        Some(Vec::new())
-                    } else if count <= 4096 {
-                        let mut out = Vec::with_capacity(count);
-                        for i in 0..count {
-                            out.push(ru32(buf, i * 4));
-                        }
-                        Some(out)
-                    } else {
-                        None
-                    }
-                })
+            let unlocked_skills = gw_array_at(&world_block, 0x710)
+                .and_then(|(buffer, count)| safe_read_u32_array_data(buffer, count, 4096))
                 .unwrap_or_default();
             state.build_context = Some(BuildContext {
                 primary_profession_id: primary,
                 unlocked_professions,
                 unlocked_character_skills: unlocked_skills,
             });
-            state.build = self.get_build_for_agent(world, player_agent_id, primary, secondary);
+            state.build = self.get_build_for_agent(&world_block, player_agent_id, primary, secondary);
         } else {
             state.build_context = None;
             state.build = None;
         }
 
         // quest log (always overwrite)
-        let active = self
-            .api
-            .quest_get_active_quest_id
-            .map(|f| f())
-            .unwrap_or_else(|| ru32(world, 0x528));
+        let active = if exports_ok {
+            self.api
+                .quest_get_active_quest_id
+                .map(|f| f())
+                .unwrap_or_else(|| le_u32(&world_block, 0x528).unwrap_or(0))
+        } else {
+            le_u32(&world_block, 0x528).unwrap_or(0)
+        };
         let mut quests = Vec::new();
-        if let Some((buffer, count)) = read_gw_array(world.add(0x52C)) {
-            if !buffer.is_null() {
-                for i in 0..count.min(200) {
-                    let base = buffer.add(i * 0x34);
-                    quests.push(QuestEntry {
-                        quest_id: ru32(base, 0x0),
-                        map_from: ru32(base, 0x14),
-                    });
+        if let Some((buffer, count)) = gw_array_at(&world_block, 0x52C) {
+            if buffer != 0 {
+                let n = count.min(200);
+                if let Some(bytes) = safe_read_bytes(buffer, n * 0x34) {
+                    for i in 0..n {
+                        let base = i * 0x34;
+                        quests.push(QuestEntry {
+                            quest_id: le_u32(&bytes, base).unwrap_or(0),
+                            map_from: le_u32(&bytes, base + 0x14).unwrap_or(0),
+                        });
+                    }
                 }
             }
         }
         state.quest_log = Some(QuestLog { current_quest_id: active, quests });
 
         // party, inventory, social: overwrite with None if their source is unavailable.
-        state.party = self.collect_party(world, player_agent_id);
+        state.party = self.collect_party(&world_block, player_agent_id);
         state.inventory = self.collect_inventory();
-        state.social = self.collect_social(gc);
+        state.social = self.collect_social(&gc_block);
     }
 
-    unsafe fn find_profession_state(&self, world: *const u8, agent_id: u32) -> Option<(u32, u32, u32)> {
-        if !plausible(world) || agent_id == 0 {
+    unsafe fn find_profession_state(&self, world_block: &[u8], agent_id: u32) -> Option<(u32, u32, u32)> {
+        if agent_id == 0 {
             return None;
         }
-        let (buffer, count) = read_gw_array(world.add(0x6BC))?;
-        if buffer.is_null() {
+        let (buffer, count) = gw_array_at(world_block, 0x6BC)?;
+        if buffer == 0 {
             return None;
         }
-        for i in 0..count.min(64) {
-            let base = buffer.add(i * 20);
-            if ru32(base, 0) == agent_id {
-                return Some((ru32(base, 4), ru32(base, 8), ru32(base, 12)));
+        let n = count.min(64);
+        // Profession states: 20-byte entries, all read in one bounded safe block.
+        let block = safe_read_bytes(buffer, n.checked_mul(20)?)?;
+        for i in 0..n {
+            let base = i * 20;
+            if le_u32(&block, base).unwrap_or(0) == agent_id {
+                return Some((
+                    le_u32(&block, base + 4).unwrap_or(0),
+                    le_u32(&block, base + 8).unwrap_or(0),
+                    le_u32(&block, base + 12).unwrap_or(0),
+                ));
             }
         }
         None
     }
 
-    unsafe fn skillbar_for_agent(&self, world: *const u8, agent_id: u32) -> Option<[u32; 8]> {
-        if !plausible(world) || agent_id == 0 {
+    unsafe fn skillbar_for_agent(&mut self, world_block: &[u8], agent_id: u32) -> Option<[u32; 8]> {
+        if agent_id == 0 {
             return None;
         }
+        const SKILLBAR_BLOCK_BYTES: usize = 0x04 + 8 * 0x14;
         if let Some(get_sb) = self.api.get_skillbar {
+            if !self.process_window_alive() {
+                return None;
+            }
             let ptr = get_sb(agent_id);
-            if plausible(ptr) && (ru32(ptr, 0) == agent_id || ru32(ptr, 0) == 0) {
-                let mut skills = [0u32; 8];
-                for (i, slot) in skills.iter_mut().enumerate() {
-                    *slot = ru32(ptr, 0x04 + i * 0x14 + 0x0C);
+            if plausible(ptr) {
+                if let Some(block) = safe_read_bytes(ptr as usize, SKILLBAR_BLOCK_BYTES) {
+                    let owner = le_u32(&block, 0).unwrap_or(0);
+                    if owner == agent_id || owner == 0 {
+                        let mut skills = [0u32; 8];
+                        for (i, slot) in skills.iter_mut().enumerate() {
+                            *slot = le_u32(&block, 0x04 + i * 0x14 + 0x0C).unwrap_or(0);
+                        }
+                        return Some(skills);
+                    }
                 }
-                return Some(skills);
             }
         }
-        let (buffer, count) = read_gw_array(world.add(0x6F0))?;
-        if buffer.is_null() {
+        let (buffer, count) = gw_array_at(world_block, 0x6F0)?;
+        if buffer == 0 {
             return None;
         }
-        for i in 0..count.min(32) {
-            let base = buffer.add(i * 0xBC);
-            if ru32(base, 0) == agent_id {
+        let n = count.min(32);
+        let block = safe_read_bytes(buffer, n.checked_mul(0xBC)?)?;
+        for i in 0..n {
+            let base = i * 0xBC;
+            if le_u32(&block, base).unwrap_or(0) == agent_id {
                 let mut skills = [0u32; 8];
                 for (j, slot) in skills.iter_mut().enumerate() {
-                    *slot = ru32(base, 0x04 + j * 0x14 + 0x0C);
+                    *slot = le_u32(&block, base + 0x04 + j * 0x14 + 0x0C).unwrap_or(0);
                 }
                 return Some(skills);
             }
@@ -2163,26 +2517,29 @@ impl GwcaCollector {
         None
     }
 
-    unsafe fn attributes_for_agent(&self, world: *const u8, agent_id: u32) -> Vec<AttributeEntry> {
+    unsafe fn attributes_for_agent(&self, world_block: &[u8], agent_id: u32) -> Vec<AttributeEntry> {
         let mut out = Vec::new();
-        if !plausible(world) || agent_id == 0 {
+        if agent_id == 0 {
             return out;
         }
-        if let Some((buffer, count)) = read_gw_array(world.add(0xAC)) {
-            if !buffer.is_null() {
-                for i in 0..count.min(16) {
-                    let base = buffer.add(i * 1084);
-                    if ru32(base, 0) == agent_id {
-                        for a in 0..54usize {
-                            let attr = base.add(4 + a * 20);
-                            let id = ru32(attr, 0x0);
-                            let base_points = ru32(attr, 0x4);
-                            let total = ru32(attr, 0x8);
-                            if base_points > 0 && total >= base_points {
-                                out.push(AttributeEntry { id, base_points, total_points: total });
+        if let Some((buffer, count)) = gw_array_at(world_block, 0xAC) {
+            if buffer != 0 {
+                let n = count.min(16);
+                if let Some(block) = safe_read_bytes(buffer, n.checked_mul(1084).unwrap_or(0)) {
+                    for i in 0..n {
+                        let base = i * 1084;
+                        if le_u32(&block, base).unwrap_or(0) == agent_id {
+                            for a in 0..54usize {
+                                let attr = base + 4 + a * 20;
+                                let id = le_u32(&block, attr).unwrap_or(0);
+                                let base_points = le_u32(&block, attr + 0x4).unwrap_or(0);
+                                let total = le_u32(&block, attr + 0x8).unwrap_or(0);
+                                if base_points > 0 && total >= base_points {
+                                    out.push(AttributeEntry { id, base_points, total_points: total });
+                                }
                             }
+                            break;
                         }
-                        break;
                     }
                 }
             }
@@ -2190,9 +2547,9 @@ impl GwcaCollector {
         out
     }
 
-    unsafe fn get_build_for_agent(&self, world: *const u8, agent_id: u32, primary: u32, secondary: u32) -> Option<BuildEntry> {
-        let skills = self.skillbar_for_agent(world, agent_id)?;
-        let attributes = self.attributes_for_agent(world, agent_id);
+    unsafe fn get_build_for_agent(&mut self, world_block: &[u8], agent_id: u32, primary: u32, secondary: u32) -> Option<BuildEntry> {
+        let skills = self.skillbar_for_agent(world_block, agent_id)?;
+        let attributes = self.attributes_for_agent(world_block, agent_id);
         Some(BuildEntry {
             primary,
             secondary,
@@ -2201,60 +2558,67 @@ impl GwcaCollector {
         })
     }
 
-    unsafe fn collect_party(&self, world: *const u8, player_agent_id: u32) -> Option<PartyLoadout> {
+    unsafe fn collect_party(&mut self, world_block: &[u8], player_agent_id: u32) -> Option<PartyLoadout> {
+        if !self.process_window_alive() {
+            return None;
+        }
         let party_ptr = (self.api.party_get_party_info)(0);
         if !plausible(party_ptr) {
             return None;
         }
         let mut entries = Vec::new();
         // Player entry (heroId 0, Undefined) first.
-        if let Some((primary, secondary, _)) = self.find_profession_state(world, player_agent_id) {
-            if let Some(build) = self.get_build_for_agent(world, player_agent_id, primary, secondary) {
+        if let Some((primary, secondary, _)) = self.find_profession_state(world_block, player_agent_id) {
+            if let Some(build) = self.get_build_for_agent(world_block, player_agent_id, primary, secondary) {
                 entries.push(PartyMember { hero_id: 0, hero_behavior: "Undefined".into(), build });
             }
         }
-        // Heroes array at PartyInfo + 0x24; HeroPartyMember = 24 bytes.
-        if let Some((buffer, count)) = read_gw_array(party_ptr.add(0x24)) {
-            if !buffer.is_null() {
-                for i in 0..count.min(8) {
-                    let base = buffer.add(i * 24);
-                    let agent_id = ru32(base, 0x0);
-                    let hero_id = ru32(base, 0x8) as i32;
-                    let profession = self.find_profession_state(world, agent_id);
-                    let (primary, secondary) = match profession {
-                        Some((p, s, _)) => (p, s),
-                        None => (0, 0),
-                    };
-                    let build = self
-                        .get_build_for_agent(world, agent_id, primary, secondary)
-                        .unwrap_or_default();
-                    let behavior = self
-                        .hero_behavior_for(world, agent_id, hero_id as u32)
-                        .map(hero_behavior_name)
-                        .unwrap_or("Undefined");
-                    entries.push(PartyMember {
-                        hero_id,
-                        hero_behavior: behavior.into(),
-                        build,
-                    });
+        // Heroes array at PartyInfo + 0x24; HeroPartyMember = 24 bytes, read safely in one block.
+        if let Some((buffer, count)) = safe_read_gw_array((party_ptr as usize).wrapping_add(0x24)) {
+            if buffer != 0 {
+                let n = count.min(8);
+                if let Some(block) = safe_read_bytes(buffer, n.checked_mul(24).unwrap_or(0)) {
+                    for i in 0..n {
+                        let base = i * 24;
+                        let agent_id = le_u32(&block, base).unwrap_or(0);
+                        let hero_id = le_u32(&block, base + 0x8).unwrap_or(0) as i32;
+                        let profession = self.find_profession_state(world_block, agent_id);
+                        let (primary, secondary) = match profession {
+                            Some((p, s, _)) => (p, s),
+                            None => (0, 0),
+                        };
+                        let build = self
+                            .get_build_for_agent(world_block, agent_id, primary, secondary)
+                            .unwrap_or_default();
+                        let behavior = self
+                            .hero_behavior_for(world_block, agent_id, hero_id as u32)
+                            .map(hero_behavior_name)
+                            .unwrap_or("Undefined");
+                        entries.push(PartyMember {
+                            hero_id,
+                            hero_behavior: behavior.into(),
+                            build,
+                        });
+                    }
                 }
             }
         }
         Some(PartyLoadout { entries })
     }
 
-    unsafe fn hero_behavior_for(&self, world: *const u8, agent_id: u32, hero_id: u32) -> Option<u32> {
-        if !plausible(world) {
+    unsafe fn hero_behavior_for(&self, world_block: &[u8], agent_id: u32, hero_id: u32) -> Option<u32> {
+        let (buffer, count) = gw_array_at(world_block, 0x584)?;
+        if buffer == 0 {
             return None;
         }
-        if let Some((buffer, count)) = read_gw_array(world.add(0x584)) {
-            if !buffer.is_null() {
-                for i in 0..count.min(16) {
-                    let base = buffer.add(i * 0x24);
-                    if ru32(base, 0x4) == agent_id || (hero_id != 0 && ru32(base, 0x0) == hero_id) {
-                        return Some(ru32(base, 0xC));
-                    }
-                }
+        let n = count.min(16);
+        let block = safe_read_bytes(buffer, n.checked_mul(0x24)?)?;
+        for i in 0..n {
+            let base = i * 0x24;
+            if le_u32(&block, base + 0x4).unwrap_or(0) == agent_id
+                || (hero_id != 0 && le_u32(&block, base).unwrap_or(0) == hero_id)
+            {
+                return le_u32(&block, base + 0xC);
             }
         }
         None
@@ -2286,13 +2650,19 @@ impl GwcaCollector {
         None
     }
 
-    unsafe fn collect_inventory(&self) -> Option<InventoryInfo> {
+    unsafe fn collect_inventory(&mut self) -> Option<InventoryInfo> {
+        if !self.process_window_alive() {
+            return None;
+        }
         let inv_ptr = (self.api.items_get_inventory)();
         if !plausible(inv_ptr) {
             return None;
         }
         let mut bags = Vec::new();
         for bag_idx in 0..23u32 {
+            if !self.process_window_alive() {
+                break;
+            }
             let bag = (self.api.items_get_bag_by_index)(bag_idx);
             if !plausible(bag) {
                 continue;
@@ -2345,56 +2715,84 @@ impl GwcaCollector {
         Some(InventoryInfo { bags })
     }
 
-    unsafe fn collect_social(&self, gc: *const u8) -> Option<Social> {
+    unsafe fn collect_social(&mut self, gc_block: &[u8]) -> Option<Social> {
+        if !self.process_window_alive() {
+            return None;
+        }
         let now = iso8601(now_ms());
         let guild_ptr = (self.api.guild_get_player_guild)();
         let mut guild = None;
         let mut members = Vec::new();
         if plausible(guild_ptr) {
-            let name = rwide(guild_ptr, 0x30, 32);
-            let tag = rwide(guild_ptr, 0x80, 8);
+            // Guild block covers Name (wchar[32] @0x30) and Tag (wchar[8] @0x80).
+            let guild_block = safe_read_bytes(guild_ptr as usize, 0x90).unwrap_or_default();
+            let name = wide_string_from_bytes(&guild_block, 0x30, 32);
+            let tag = wide_string_from_bytes(&guild_block, 0x80, 8);
             if !name.is_empty() || !tag.is_empty() {
                 guild = Some(GuildInfo { name, tag });
             }
             // Guild roster via GameContext->Guild (0x3C) -> GuildContext.PlayerRoster @0x358.
-            let guild_ctx = rptr(gc, 0x3C);
-            if plausible(guild_ctx) {
-                if let Some(ptrs) = read_ptr_array(guild_ctx.add(0x358), 200) {
-                    for p in ptrs {
-                        if !plausible(p) {
-                            continue;
+            let guild_ctx = le_u32(gc_block, 0x3C).map(|p| p as usize).unwrap_or(0);
+            if plausible_addr(guild_ctx) {
+                if let Some(header_addr) = guild_ctx.checked_add(0x358) {
+                    if let Some(ptrs) = safe_read_ptr_array(header_addr, 200) {
+                        for p in ptrs {
+                            if !plausible_addr(p) {
+                                continue;
+                            }
+                            // One bounded safe read per roster member (fields up to 0xE4).
+                            let Some(block) = safe_read_bytes(p, 0xE4) else {
+                                continue;
+                            };
+                            let current_name = wide_string_from_bytes(&block, 0x30, 20);
+                            if current_name.is_empty() {
+                                continue;
+                            }
+                            let offline = le_u32(&block, 0xDC).unwrap_or(0);
+                            let member_type = le_u32(&block, 0xE0).unwrap_or(0);
+                            members.push(GuildMember {
+                                name: current_name,
+                                rank: Some(member_type),
+                                online: Some(offline == 0),
+                            });
                         }
-                        let current_name = rwide(p, 0x30, 20);
-                        if current_name.is_empty() {
-                            continue;
-                        }
-                        let offline = ru32(p, 0xDC);
-                        let member_type = ru32(p, 0xE0);
-                        members.push(GuildMember {
-                            name: current_name,
-                            rank: Some(member_type),
-                            online: Some(offline == 0),
-                        });
                     }
                 }
             }
         }
         let mut friends = Vec::new();
+        if !self.process_window_alive() {
+            members.truncate(200);
+            return Some(Social { guild, members, friends, updated_at: now });
+        }
         let friend_count = (self.api.friend_number_of_friends)(1); // FriendType::Friend
         for i in 0..friend_count.min(200) {
+            if !self.process_window_alive() {
+                break;
+            }
             let f = (self.api.friend_by_index)(i);
             if !plausible(f) {
                 continue;
             }
-            let ftype = ru32(f, 0x0);
+            // Friend struct: Type@0, Status@4, Alias@0x18, Charname@0x2C (20 bytes each), FriendId@0x40.
+            let Some(block) = safe_read_bytes(f as usize, FRIEND_NEXT_FIELD_OFFSET) else {
+                continue;
+            };
+            let ftype = le_u32(&block, 0x0).unwrap_or(0);
             if ftype != 1 {
                 continue;
             }
-            let status = ru32(f, 0x4);
+            let status = le_u32(&block, 0x4).unwrap_or(0);
             // Alias/Charname occupy 20 bytes each at 0x18/0x2C (next field FriendId at 0x40);
-            // read them as bounded narrow fields, never as 20 UTF-16 code units (40 bytes).
-            let charname = rname(f, FRIEND_CHARNAME_OFFSET, FRIEND_NAME_FIELD_BYTES);
-            let alias = rname(f, FRIEND_ALIAS_OFFSET, FRIEND_NAME_FIELD_BYTES);
+            // read them as bounded narrow fields from the safe block, never as UTF-16.
+            let charname = block
+                .get(FRIEND_CHARNAME_OFFSET..FRIEND_CHARNAME_OFFSET + FRIEND_NAME_FIELD_BYTES)
+                .map(decode_bounded_name)
+                .unwrap_or_default();
+            let alias = block
+                .get(FRIEND_ALIAS_OFFSET..FRIEND_ALIAS_OFFSET + FRIEND_NAME_FIELD_BYTES)
+                .map(decode_bounded_name)
+                .unwrap_or_default();
             let name = if !charname.is_empty() { charname } else { alias };
             if name.is_empty() {
                 continue;
@@ -2425,6 +2823,10 @@ impl GwcaCollector {
             return ActionReply::fail(503, "unsupported");
         }
         unsafe {
+            if !self.process_window_alive() {
+                crate::log_warn("action rejected: game window is closing");
+                return ActionReply::fail(503, "not_in_game");
+            }
             let Some(gc) = self.game_context() else {
                 crate::log_warn(
                     "action rejected: no game context (in game? hookless GWToolbox GameContext not available yet)",
@@ -2571,11 +2973,17 @@ impl GwcaCollector {
                     let party_ptr = (self.api.party_get_party_info)(0);
                     let mut agent_by_hero: Vec<(u32, u32)> = Vec::new();
                     if plausible(party_ptr) {
-                        if let Some((buffer, count)) = read_gw_array(party_ptr.add(0x24)) {
-                            if !buffer.is_null() {
-                                for i in 0..count.min(8) {
-                                    let base = buffer.add(i * 24);
-                                    agent_by_hero.push((ru32(base, 0x8), ru32(base, 0x0)));
+                        if let Some((buffer, count)) = safe_read_gw_array((party_ptr as usize).wrapping_add(0x24)) {
+                            if buffer != 0 {
+                                let n = count.min(8);
+                                if let Some(block) = safe_read_bytes(buffer, n * 24) {
+                                    for i in 0..n {
+                                        let base = i * 24;
+                                        agent_by_hero.push((
+                                            le_u32(&block, base + 0x8).unwrap_or(0),
+                                            le_u32(&block, base).unwrap_or(0),
+                                        ));
+                                    }
                                 }
                             }
                         }
@@ -2858,8 +3266,8 @@ mod tests {
         let mut record = [0u8; 40];
         record[..20].fill(b'A');
         record[20..].fill(b'B');
-        let alias = unsafe { rname(record.as_ptr(), 0, FRIEND_NAME_FIELD_BYTES) };
-        let next = unsafe { rname(record.as_ptr(), 20, FRIEND_NAME_FIELD_BYTES) };
+        let alias = decode_bounded_name(&record[..FRIEND_NAME_FIELD_BYTES]);
+        let next = decode_bounded_name(&record[20..20 + FRIEND_NAME_FIELD_BYTES]);
         assert_eq!(alias.len(), 20);
         assert!(alias.bytes().all(|b| b == b'A'));
         assert_eq!(next.len(), 20);
@@ -3322,6 +3730,146 @@ mod tests {
         assert_eq!(safe_wide_string(empty.as_ptr() as usize, 64).unwrap(), "");
         let long: Vec<u16> = "abcdefghij".repeat(10).encode_utf16().chain(std::iter::once(0)).collect();
         assert_eq!(safe_wide_string(long.as_ptr() as usize, 64).unwrap().chars().count(), 64);
+    }
+
+    #[test]
+    fn safe_struct_block_parsers_decode_little_endian_array_headers_and_wide_fields() {
+        fn header(buffer: u32, capacity: u32, size: u32) -> Vec<u8> {
+            let mut h = Vec::with_capacity(12);
+            h.extend_from_slice(&buffer.to_le_bytes());
+            h.extend_from_slice(&capacity.to_le_bytes());
+            h.extend_from_slice(&size.to_le_bytes());
+            h
+        }
+        // Valid header -> (buffer pointer, count).
+        assert_eq!(parse_gw_array_header(&header(0x10000, 10, 3)), Some((0x10000, 3)));
+        // Empty array with null buffer is valid and yields (0, 0).
+        assert_eq!(parse_gw_array_header(&header(0, 0, 0)), Some((0, 0)));
+        // size > capacity, absurd capacity, misaligned / too-low buffer, truncated header -> None.
+        assert_eq!(parse_gw_array_header(&header(0x10000, 2, 3)), None);
+        assert_eq!(parse_gw_array_header(&header(0x10000, 0x20000, 1)), None);
+        assert_eq!(parse_gw_array_header(&header(0x10002, 10, 1)), None);
+        assert_eq!(parse_gw_array_header(&header(0x40, 10, 1)), None);
+        assert_eq!(parse_gw_array_header(&header(0x10000, 10, 1)[..8]), None);
+
+        // Header located inside an ahead-read struct block at a non-zero offset.
+        let mut block = vec![0xAAu8; 4];
+        block.extend_from_slice(&header(0x20000, 8, 2));
+        assert_eq!(gw_array_at(&block, 4), Some((0x20000, 2)));
+        assert_eq!(gw_array_at(&block, 2), None); // misaligned garbage
+        assert_eq!(gw_array_at(&block, 100), None); // out of bounds
+
+        // Inline UTF-16 fields: stop at NUL, respect the unit cap, tolerate truncated blocks.
+        let mut wide_block = vec![0u8; 16];
+        wide_block[2..4].copy_from_slice(&(b'H' as u16).to_le_bytes());
+        wide_block[4..6].copy_from_slice(&(b'i' as u16).to_le_bytes());
+        // bytes 6..8 are a NUL terminator; trailing garbage must not be read.
+        wide_block[8..10].copy_from_slice(&(b'X' as u16).to_le_bytes());
+        assert_eq!(wide_string_from_bytes(&wide_block, 2, 8), "Hi");
+        assert_eq!(wide_units_from_bytes(&wide_block, 2, 1), vec![b'H' as u16]);
+        assert_eq!(wide_string_from_bytes(&wide_block[..4], 2, 8), "H");
+        assert_eq!(wide_string_from_bytes(&wide_block, 200, 8), "");
+    }
+
+    #[test]
+    fn safe_typed_readers_and_array_readers_never_deref_invalid_addresses() {
+        let mut data = vec![0u8; 16];
+        data[0] = 0xAB;
+        data[2..4].copy_from_slice(&0x1234u16.to_le_bytes());
+        data[4..8].copy_from_slice(&0xDEAD_BEEFu32.to_le_bytes());
+        data[8..12].copy_from_slice(&0x3F80_0000u32.to_le_bytes()); // 1.0f
+        let base = data.as_ptr() as usize;
+        assert_eq!(safe_read_u8(base, 0), Some(0xAB));
+        assert_eq!(safe_read_u16(base, 2), Some(0x1234));
+        assert_eq!(safe_read_u32(base, 4), Some(0xDEAD_BEEF));
+        assert_eq!(safe_read_ptr(base, 4), Some(0xDEAD_BEEF as usize));
+        assert_eq!(safe_read_f32(base, 8), Some(1.0));
+        // Overflowing offsets, empty reads and implausible addresses fail closed with None.
+        assert_eq!(safe_read_u32(base, usize::MAX), None);
+        assert_eq!(safe_read_u8(base, usize::MAX), None);
+        assert_eq!(safe_read_bytes(0, 4), None);
+        assert_eq!(safe_read_bytes(base, 0), None);
+        assert_eq!(safe_read_u32(0x40, 0), None);
+        assert_eq!(safe_read_ptr(4, 0), None);
+
+        // Pointer array data (32-bit little-endian pointers as in the x86 game), bounded by max.
+        let mut ptrs = vec![0u8; 12];
+        ptrs[0..4].copy_from_slice(&0x10000u32.to_le_bytes());
+        ptrs[4..8].copy_from_slice(&0x20000u32.to_le_bytes());
+        ptrs[8..12].copy_from_slice(&0u32.to_le_bytes());
+        assert_eq!(
+            safe_read_ptr_array_data(ptrs.as_ptr() as usize, 3, 2),
+            Some(vec![0x10000usize, 0x20000usize])
+        );
+        assert_eq!(safe_read_ptr_array_data(0, 3, 2), Some(Vec::new()));
+        assert_eq!(safe_read_ptr_array_data(0x40, 3, 2), None);
+        // count 0 yields empty regardless of buffer.
+        assert_eq!(safe_read_ptr_array_data(0x40, 0, 2), Some(Vec::new()));
+
+        let mut u32s = vec![0u8; 12];
+        u32s[0..4].copy_from_slice(&10u32.to_le_bytes());
+        u32s[4..8].copy_from_slice(&20u32.to_le_bytes());
+        u32s[8..12].copy_from_slice(&30u32.to_le_bytes());
+        assert_eq!(safe_read_u32_array_data(u32s.as_ptr() as usize, 3, 2), Some(vec![10, 20]));
+        assert_eq!(safe_read_u32_array_data(0, 3, 2), Some(Vec::new()));
+        assert_eq!(safe_read_u32_array_data(0x40, 3, 2), None);
+
+        // Header-based pointer array readers use the same safe validation. On 32-bit targets the
+        // local test buffer address fits into the u32 array-header field; on 64-bit hosts only the
+        // failure paths are exercised (the real DLL is x86).
+        let mut hdr = vec![0u8; 12];
+        #[cfg(target_pointer_width = "32")]
+        hdr[0..4].copy_from_slice(&(ptrs.as_ptr() as u32).to_le_bytes());
+        #[cfg(not(target_pointer_width = "32"))]
+        hdr[0..4].copy_from_slice(&0u32.to_le_bytes());
+        hdr[4..8].copy_from_slice(&3u32.to_le_bytes());
+        hdr[8..12].copy_from_slice(&2u32.to_le_bytes());
+        #[cfg(target_pointer_width = "32")]
+        assert_eq!(
+            safe_read_ptr_array(hdr.as_ptr() as usize, 8),
+            Some(vec![0x10000usize, 0x20000usize])
+        );
+        assert_eq!(safe_read_ptr_array(0x40, 8), None);
+        assert_eq!(safe_read_gw_array(0x40), None);
+    }
+
+    #[test]
+    fn consecutive_read_failure_threshold_is_bounded() {
+        assert!(MAX_CONSECUTIVE_READ_FAILURES >= 3);
+        assert_eq!(MAX_CONSECUTIVE_READ_FAILURES, 5);
+    }
+
+    #[test]
+    fn window_lifecycle_guard_stops_forever_once_game_window_disappears() {
+        // Early startup: no window found yet -> collection allowed (safe reads still protect).
+        let mut life = WindowLifecycle::default();
+        assert!(life.update(false, 0));
+        assert!(!life.lost);
+        // Game window found -> cached and alive.
+        assert!(life.update(false, 0x1234));
+        assert_eq!(life.hwnd, 0x1234);
+        assert!(life.ever_seen);
+        // Cached window still alive -> no re-enumeration needed.
+        assert!(life.update(true, 0));
+        // Cached window gone but another visible window of the game exists (recreated) -> adopt.
+        assert!(life.update(false, 0x5678));
+        assert_eq!(life.hwnd, 0x5678);
+        assert!(!life.lost);
+        // Cached window destroyed and no replacement -> lost forever (exit).
+        assert!(!life.update(false, 0));
+        assert!(life.lost);
+        assert_eq!(life.hwnd, 0);
+        // Stays lost even if a later enumeration hypothetically reports something.
+        assert!(!life.update(true, 0x9999));
+        assert!(!life.update(false, 0x9999));
+        assert!(life.lost);
+
+        // Window never seen and never appears remains allowed (unknown early startup).
+        let mut never = WindowLifecycle::default();
+        for _ in 0..5 {
+            assert!(never.update(false, 0));
+        }
+        assert!(!never.lost);
     }
 
     #[test]
